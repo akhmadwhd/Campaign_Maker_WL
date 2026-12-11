@@ -1,0 +1,2985 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WL Campaign Automation — Sulawesi Operational Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              200: '#fecdd3',
+              500: '#f43f5e',
+              600: '#e11d48',
+              700: '#be123c',
+              800: '#9f1239',
+              900: '#881337',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar ringan untuk tabel dan checklist panjang */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-100 selection:text-brand-800">
+
+  <!-- Toast Notifikasi Mengambang -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Overlay Loading Global untuk Proses File Besar -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 text-center">
+      <div class="mx-auto mb-4 h-12 w-12 rounded-full border-4 border-slate-200 border-t-brand-600 animate-spin"></div>
+      <h3 id="loadingTitle" class="text-base font-bold text-slate-900">Memproses Data Whitelist...</h3>
+      <p id="loadingSubtitle" class="mt-1.5 text-xs text-slate-500 leading-relaxed">
+        Mohon tunggu, server Google Colab sedang membaca dan memvalidasi file dari Google Drive.
+      </p>
+    </div>
+  </div>
+
+  <!-- HEADER & PANEL KONFIGURASI KONEKSI DINAMIS -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <!-- Identitas Aplikasi -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 text-white flex items-center justify-center shadow-sm shadow-brand-600/20 font-extrabold text-sm tracking-tight">
+              WL
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">WL Campaign Automation</h1>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200">
+                  Regional Sulawesi
+                </span>
+              </div>
+              <p class="text-xs text-slate-500">Otomatisasi Whitelist, Pemerataan Teritori (Water-Filling) &amp; Integrasi Google Drive</p>
+            </div>
+          </div>
+
+          <!-- Badge Status Koneksi Mobile -->
+          <div id="connBadgeMobile" class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+            <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+            <span>Belum Terhubung</span>
+          </div>
+        </div>
+
+        <!-- Bar Input Ngrok URL & API Key -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <!-- Input Backend URL (Ngrok) -->
+          <div class="relative flex-1 sm:w-64">
+            <label for="ngrokUrlInput" class="sr-only">Backend URL (Ngrok)</label>
+            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+            </div>
+            <input
+              id="ngrokUrlInput"
+              type="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://xxxx.ngrok-free.app"
+              class="w-full pl-9 pr-3 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 focus:bg-white transition"
+            />
+          </div>
+
+          <!-- Input API Key dengan Toggle Show/Hide -->
+          <div class="relative flex-1 sm:w-52">
+            <label for="apiKeyInput" class="sr-only">X-API-Key</label>
+            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+              </svg>
+            </div>
+            <input
+              id="apiKeyInput"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="X-API-Key dari Colab"
+              class="w-full pl-9 pr-9 py-2 text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 focus:bg-white transition"
+            />
+            <button
+              id="toggleApiKeyBtn"
+              type="button"
+              title="Tampilkan / Sembunyikan API Key"
+              class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-600"
+            >
+              <svg id="eyeOpenIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <svg id="eyeClosedIcon" class="hidden w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M3 3l18 18" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Tombol Test Connection -->
+          <button
+            id="testConnectionBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 transition shadow-sm cursor-pointer shrink-0"
+          >
+            <svg id="testConnSpinner" class="hidden w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <span id="testConnBtnLabel">Test Connection</span>
+          </button>
+
+          <!-- Indikator Status Koneksi Desktop -->
+          <div id="connBadgeDesktop" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+            <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+            <span>Belum Terhubung</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bar Info Direktori Base Drive / Pesan Error Koneksi -->
+      <div id="connectionStatusDetail" class="hidden mt-2.5 pt-2 border-t border-slate-100 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA DASHBOARD -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Indikator Alur Kerja (Stepper Ringkas) -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div id="stepPill1" class="flex items-center gap-3 p-3 rounded-xl bg-white border-2 border-brand-600 shadow-sm">
+        <div class="h-7 w-7 rounded-lg bg-brand-600 text-white font-bold text-xs flex items-center justify-center shrink-0">1</div>
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-slate-900 truncate">Sumber Data WL</p>
+          <p class="text-[11px] text-slate-500 truncate">Pilih folder bulan &amp; file</p>
+        </div>
+      </div>
+      <div id="stepPill2" class="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 opacity-70">
+        <div class="h-7 w-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">2</div>
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-slate-900 truncate">Mapping &amp; Teritori</p>
+          <p class="text-[11px] text-slate-500 truncate">Validasi kolom &amp; kuota</p>
+        </div>
+      </div>
+      <div id="stepPill3" class="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 opacity-70">
+        <div class="h-7 w-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">3</div>
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-slate-900 truncate">Channel &amp; Budget</p>
+          <p class="text-[11px] text-slate-500 truncate">Estimasi biaya &amp; generate</p>
+        </div>
+      </div>
+      <div id="stepPill4" class="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 opacity-70">
+        <div class="h-7 w-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0">4</div>
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-slate-900 truncate">Hasil &amp; Audit</p>
+          <p class="text-[11px] text-slate-500 truncate">Laporan &amp; file Drive</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- STEP 1: SUMBER DATA (FOLDER BULAN & MULTI-FILE WL)                  -->
+    <!-- =================================================================== -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/60">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center h-6 px-2.5 rounded-md bg-brand-600 text-white text-xs font-bold">
+            Langkah 1
+          </span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Sumber Data Whitelist (Google Drive)</h2>
+        </div>
+        <div id="activeFolderBadge" class="text-[11px] font-mono text-slate-500 truncate max-w-xl">
+          Hubungkan ke server Colab untuk memuat folder bulan.
+        </div>
+      </div>
+
+      <div class="p-5 space-y-5">
+        <!-- Pemilihan Folder Bulan & Kontrol Refresh -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-5">
+            <label for="monthSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Folder Bulan Campaign
+            </label>
+            <select
+              id="monthSelect"
+              class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 transition"
+            >
+              <option value="">-- Klik "Test Connection" terlebih dahulu --</option>
+            </select>
+          </div>
+
+          <!-- Input Folder Bulan Baru (Muncul saat pilih + Buat / Ketik Folder Bulan Baru) -->
+          <div id="customMonthContainer" class="hidden md:col-span-4">
+            <label for="customMonthInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+              Nama Folder Bulan Baru
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="customMonthInput"
+                type="text"
+                list="indonesianMonthsList"
+                placeholder="Contoh: Januari"
+                class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+              />
+              <datalist id="indonesianMonthsList">
+                <option value="Januari"></option>
+                <option value="Februari"></option>
+                <option value="Maret"></option>
+                <option value="April"></option>
+                <option value="Mei"></option>
+                <option value="Juni"></option>
+                <option value="Juli"></option>
+                <option value="Agustus"></option>
+                <option value="September"></option>
+                <option value="Oktober"></option>
+                <option value="November"></option>
+                <option value="Desember"></option>
+              </datalist>
+              <button
+                id="applyCustomMonthBtn"
+                type="button"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-brand-600 text-white hover:bg-brand-700 transition shrink-0 cursor-pointer"
+              >
+                Gunakan
+              </button>
+            </div>
+          </div>
+
+          <!-- Tombol Refresh & Toggle Show All -->
+          <div class="md:col-span-7 flex flex-wrap items-center justify-between sm:justify-end gap-3" id="step1ToolbarRight">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition">
+              <input
+                id="showAllFilesToggle"
+                type="checkbox"
+                class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+              />
+              <span class="text-xs font-medium text-slate-700">Tampilkan Semua File (tanpa filter "WL")</span>
+            </label>
+
+            <button
+              id="refreshFilesBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 transition cursor-pointer"
+            >
+              <svg id="refreshIcon" class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Refresh Folder &amp; File</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Daftar Multi-File WL -->
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-700">Daftar File Sumber Data</span>
+              <span id="selectedFilesCountBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">
+                0 dipilih
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                id="selectAllFilesBtn"
+                type="button"
+                class="text-xs font-semibold text-brand-600 hover:text-brand-800 px-2 py-1 rounded hover:bg-brand-50 transition cursor-pointer"
+              >
+                Pilih Semua
+              </button>
+              <span class="text-slate-300">|</span>
+              <button
+                id="resetFilesBtn"
+                type="button"
+                class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-2 py-1 rounded hover:bg-slate-200/60 transition cursor-pointer"
+              >
+                Reset Pilihan
+              </button>
+            </div>
+          </div>
+
+          <div id="filesListContainer" class="max-h-72 overflow-y-auto custom-scroll divide-y divide-slate-100 bg-white">
+            <div class="p-8 text-center text-xs text-slate-500">
+              Silakan isi <strong>Backend URL (Ngrok)</strong> serta <strong>API Key</strong> di bagian atas, lalu klik <strong>Test Connection</strong>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Bar Aksi Analisis File -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+          <p class="text-xs text-slate-500">
+            Mendukung penggabungan multi-file (<code class="font-mono text-slate-700">.csv, .xlsx, .xls, .txt</code>), normalisasi MSISDN <code class="font-mono text-slate-700">628...</code>, filter Regional <code class="font-mono text-slate-700">SULAWESI</code>, dan deduplikasi prioritas WA.
+          </p>
+          <button
+            id="inspectBtn"
+            type="button"
+            disabled
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed transition shadow-sm shadow-brand-600/20 cursor-pointer shrink-0"
+          >
+            <svg id="inspectSpinner" class="hidden w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <svg id="inspectIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+            <span id="inspectBtnLabel">Analisis File</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 2: MAPPING KOLOM & STRATEGI DISTRIBUSI TERITORI                -->
+    <!-- =================================================================== -->
+    <section id="step2Section" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/60">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center h-6 px-2.5 rounded-md bg-brand-600 text-white text-xs font-bold">
+            Langkah 2
+          </span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Ringkasan Pool Sulawesi, Mapping Kolom &amp; Teritori</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] text-slate-500">Session ID:</span>
+          <code id="sessionIdBadge" class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700">-</code>
+        </div>
+      </div>
+
+      <div class="p-5 space-y-6">
+        <!-- 4 Kartu Ringkasan Statistik Pool -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-xs font-semibold text-slate-500">Total Baris Mentah (Raw)</p>
+            <p id="statTotalRaw" class="mt-1 text-2xl font-extrabold text-slate-900 tracking-tight">0</p>
+            <p class="mt-1 text-[11px] text-slate-500">Gabungan file sebelum filter</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <p class="text-xs font-semibold text-indigo-700">Valid &amp; Unik (Sulawesi)</p>
+            <p id="statValidUnique" class="mt-1 text-2xl font-extrabold text-indigo-950 tracking-tight">0</p>
+            <p id="statValidPct" class="mt-1 text-[11px] text-indigo-700/80">MSISDN bersih siap pakai</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <p class="text-xs font-semibold text-emerald-700">Terdaftar WhatsApp (WA = Y)</p>
+            <p id="statWaCount" class="mt-1 text-2xl font-extrabold text-emerald-950 tracking-tight">0</p>
+            <p id="statWaPct" class="mt-1 text-[11px] text-emerald-700/80">0% dari pool valid</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200">
+            <p class="text-xs font-semibold text-amber-700">Non-WhatsApp (WA = N)</p>
+            <p id="statNonWaCount" class="mt-1 text-2xl font-extrabold text-amber-950 tracking-tight">0</p>
+            <p id="statNonWaPct" class="mt-1 text-[11px] text-amber-700/80">0% dari pool valid</p>
+          </div>
+        </div>
+
+        <!-- Peringatan Dinamis Bila Kolom WA / Regional / Teritori Tidak Terdeteksi -->
+        <div id="mappingNoticeBox" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1"></div>
+
+        <!-- Panel Override Mapping Kolom -->
+        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Deteksi &amp; Override Mapping Kolom</h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Sistem mendeteksi kolom secara otomatis. Ubah pilihan di bawah lalu klik <strong>Terapkan Mapping Ulang</strong> jika nama kolom di file berbeda.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                id="resetMappingBtn"
+                type="button"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              >
+                Deteksi Otomatis
+              </button>
+              <button
+                id="reapplyMappingBtn"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <span>Terapkan Mapping Ulang</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div>
+              <label for="mapMsisdnSelect" class="block text-xs font-semibold text-slate-700 mb-1">
+                Kolom MSISDN <span class="text-brand-600">*</span>
+              </label>
+              <select
+                id="mapMsisdnSelect"
+                class="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+              ></select>
+            </div>
+
+            <div>
+              <label for="mapRegionalSelect" class="block text-xs font-semibold text-slate-700 mb-1">
+                Kolom Regional (Filter SULAWESI)
+              </label>
+              <select
+                id="mapRegionalSelect"
+                class="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+              ></select>
+            </div>
+
+            <div>
+              <label for="mapWaFlagSelect" class="block text-xs font-semibold text-slate-700 mb-1">
+                Kolom Flag WhatsApp
+              </label>
+              <select
+                id="mapWaFlagSelect"
+                class="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+              ></select>
+            </div>
+
+            <div>
+              <label for="mapTeritoriSelect" class="block text-xs font-semibold text-slate-700 mb-1">
+                Kolom Teritori / Cluster / Branch
+              </label>
+              <select
+                id="mapTeritoriSelect"
+                class="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+              ></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Strategi Distribusi Teritori & Toggle Shuffle -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Kolom Kiri: Pilihan Mode Teritori & Shuffle -->
+          <div class="lg:col-span-5 space-y-4">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2.5">Strategi Pemerataan Teritori</h3>
+              <div class="space-y-2.5" id="teritoriModeGroup">
+                <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-brand-300 bg-white cursor-pointer transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input
+                    type="radio"
+                    name="teritoriMode"
+                    value="all_equal"
+                    checked
+                    class="mt-0.5 h-4 w-4 text-brand-600 border-slate-300 focus:ring-brand-500"
+                  />
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">Semua Teritori Seimbang (Water-Filling)</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Membagi kuota secara merata ke seluruh teritori Sulawesi sesuai kapasitas stok masing-masing.</p>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-brand-300 bg-white cursor-pointer transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input
+                    type="radio"
+                    name="teritoriMode"
+                    value="priority_first"
+                    class="mt-0.5 h-4 w-4 text-brand-600 border-slate-300 focus:ring-brand-500"
+                  />
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">Prioritaskan Teritori Terpilih Dulu</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Habiskan stok teritori prioritas secara merata lebih dulu; jika kuota/budget masih sisa, limpahkan ke teritori lain.</p>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:border-brand-300 bg-white cursor-pointer transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input
+                    type="radio"
+                    name="teritoriMode"
+                    value="only_selected"
+                    class="mt-0.5 h-4 w-4 text-brand-600 border-slate-300 focus:ring-brand-500"
+                  />
+                  <div>
+                    <p class="text-xs font-bold text-slate-900">Khusus Teritori Terpilih Saja</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Hanya mengambil MSISDN dari teritori yang dicentang (teritori lain diabaikan sepenuhnya).</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Toggle Shuffle -->
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
+              <label class="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  id="shuffleToggle"
+                  type="checkbox"
+                  checked
+                  class="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                />
+                <div>
+                  <p class="text-xs font-bold text-slate-900">Acak Urutan MSISDN per Teritori (Seed = 42)</p>
+                  <p class="text-[11px] text-slate-500 mt-0.5">
+                    Menjaga pengambilan sampel MSISDN tetap adil, acak, namun konsisten (reproducible) saat dijalankan ulang.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan: Checklist Teritori Dinamis -->
+          <div class="lg:col-span-7 flex flex-col border border-slate-200 rounded-xl overflow-hidden bg-white">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs font-bold text-slate-800">Daftar Teritori Terdeteksi</h3>
+                <span id="territorySummaryBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">
+                  0 teritori
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <input
+                  id="territorySearchInput"
+                  type="text"
+                  placeholder="Cari nama teritori..."
+                  class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 w-40 sm:w-48"
+                />
+                <button
+                  id="selectAllTerritoriesBtn"
+                  type="button"
+                  class="text-xs font-semibold text-brand-600 hover:text-brand-800 px-2 py-1 rounded hover:bg-brand-50 transition cursor-pointer"
+                >
+                  Pilih Semua
+                </button>
+                <button
+                  id="clearTerritoriesBtn"
+                  type="button"
+                  class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-2 py-1 rounded hover:bg-slate-200/60 transition cursor-pointer"
+                >
+                  Bersihkan
+                </button>
+              </div>
+            </div>
+
+            <!-- Hint Status Mode Teritori -->
+            <div id="territorySelectionHint" class="px-4 py-2 bg-slate-100/80 border-b border-slate-200 text-[11px] text-slate-600">
+              Mode <strong>Semua Teritori Seimbang</strong> aktif: seluruh teritori otomatis diikutsertakan dalam perhitungan water-filling.
+            </div>
+
+            <!-- Tabel / Checklist Teritori -->
+            <div id="territoriesListContainer" class="max-h-80 overflow-y-auto custom-scroll divide-y divide-slate-100">
+              <div class="p-6 text-center text-xs text-slate-500">Belum ada data teritori.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STEP 3: KONFIGURASI CHANNEL, BUDGET & KALKULATOR ESTIMASI REAL-TIME -->
+    <!-- =================================================================== -->
+    <section id="step3Section" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-slate-50/60">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center h-6 px-2.5 rounded-md bg-brand-600 text-white text-xs font-bold">
+            Langkah 3
+          </span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Channel Campaign, Budget &amp; Estimasi Kuota Real-Time</h2>
+        </div>
+        <span class="text-xs text-slate-500">Output otomatis disimpan ke folder campaign aktif di Google Drive</span>
+      </div>
+
+      <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Form Konfigurasi Kiri (7 Kolom) -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Nama Campaign & Format Output -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div class="sm:col-span-8">
+              <label for="campaignNameInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nama Campaign (Nama File Output) <span class="text-brand-600">*</span>
+              </label>
+              <input
+                id="campaignNameInput"
+                type="text"
+                placeholder="Contoh: Promo_paket_Sulawesi_Des"
+                class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+              />
+              <p id="sanitizedFilenamePreview" class="mt-1 text-[11px] text-slate-500 font-mono">
+                Preview nama file: -
+              </p>
+            </div>
+
+            <div class="sm:col-span-4">
+              <label for="outputFormatSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                Format File Output
+              </label>
+              <select
+                id="outputFormatSelect"
+                class="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+              >
+                <option value="csv">.CSV (Header msisdn)</option>
+                <option value="txt">.TXT (Teks msisdn)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Input Nomor CC (Copy Carbon / Test Number) -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="ccRawInput" class="block text-xs font-semibold text-slate-700">
+                Nomor CC / Test Broadcast (Opsional)
+              </label>
+              <span id="ccValidBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
+                0 nomor CC valid
+              </span>
+            </div>
+            <textarea
+              id="ccRawInput"
+              rows="2"
+              placeholder="Pisahkan dengan koma, titik koma, atau spasi (contoh: 0811440011, 628123456789)"
+              class="w-full px-3.5 py-2 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+            ></textarea>
+            <p id="ccPreviewHint" class="mt-1 text-[11px] text-slate-500">
+              Nomor CC otomatis dinormalisasi ke <code class="font-mono">628...</code>, disisipkan di baris paling atas file output, dan dieksklusi dari pool utama tanpa memotong budget.
+            </p>
+          </div>
+
+          <!-- Pilihan Mode Channel -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Mode Channel Broadcast</label>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2" id="channelModeGroup">
+              <label class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-300 transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/50 text-center">
+                <input type="radio" name="channelMode" value="HYBRID" checked class="sr-only" />
+                <span class="text-xs font-extrabold text-slate-900">HYBRID</span>
+                <span class="text-[10px] text-slate-500 mt-0.5">WA + Fallback</span>
+              </label>
+              <label class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-300 transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/50 text-center">
+                <input type="radio" name="channelMode" value="WA" class="sr-only" />
+                <span class="text-xs font-extrabold text-slate-900">WA</span>
+                <span class="text-[10px] text-slate-500 mt-0.5">WhatsApp Saja</span>
+              </label>
+              <label class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-300 transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/50 text-center">
+                <input type="radio" name="channelMode" value="SMS" class="sr-only" />
+                <span class="text-xs font-extrabold text-slate-900">SMS</span>
+                <span class="text-[10px] text-slate-500 mt-0.5">Single SMS</span>
+              </label>
+              <label class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-300 transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/50 text-center">
+                <input type="radio" name="channelMode" value="POPUP" class="sr-only" />
+                <span class="text-xs font-extrabold text-slate-900">POPUP</span>
+                <span class="text-[10px] text-slate-500 mt-0.5">Flash / USSD</span>
+              </label>
+              <label class="flex flex-col items-center justify-center p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-brand-300 transition has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/50 text-center">
+                <input type="radio" name="channelMode" value="MMS" class="sr-only" />
+                <span class="text-xs font-extrabold text-slate-900">MMS</span>
+                <span class="text-[10px] text-slate-500 mt-0.5">Multimedia</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Pengaturan Dinamis Channel & Tarif -->
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <!-- Pilihan Fallback Channel (Khusus HYBRID) -->
+              <div id="fallbackChannelWrap">
+                <label for="fallbackChannelSelect" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Channel Fallback (Non-WA)
+                </label>
+                <select
+                  id="fallbackChannelSelect"
+                  class="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+                >
+                  <option value="SMS">SMS</option>
+                  <option value="POPUP">POPUP</option>
+                  <option value="MMS">MMS</option>
+                </select>
+              </div>
+
+              <!-- Input Tarif WA (Muncul untuk HYBRID & WA) -->
+              <div id="tarifWaWrap">
+                <label for="tarifWaInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Tarif WhatsApp / MSISDN
+                </label>
+                <div class="relative">
+                  <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-slate-500">Rp</span>
+                  <input
+                    id="tarifWaInput"
+                    type="text"
+                    inputmode="numeric"
+                    value="605"
+                    class="w-full pl-9 pr-3 py-2 text-xs font-mono font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+                  />
+                </div>
+              </div>
+
+              <!-- Input Tarif Fallback / Channel Non-WA -->
+              <div id="tarifFallbackWrap">
+                <label id="tarifFallbackLabel" for="tarifFallbackInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                  Tarif Fallback (SMS) / MSISDN
+                </label>
+                <div class="relative">
+                  <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs font-semibold text-slate-500">Rp</span>
+                  <input
+                    id="tarifFallbackInput"
+                    type="text"
+                    inputmode="numeric"
+                    value="100"
+                    class="w-full pl-9 pr-3 py-2 text-xs font-mono font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Opsi Output File Hybrid (Khusus HYBRID) -->
+            <div id="hybridOutputOptionWrap" class="pt-2 border-t border-slate-200/80">
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Mode Penyimpanan File Output Hybrid</label>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input type="radio" name="hybridOutputOption" value="split" checked class="h-3.5 w-3.5 text-brand-600" />
+                  <div>
+                    <p class="text-xs font-bold text-slate-800">Pisah per Channel</p>
+                    <p class="text-[10px] text-slate-500">File _WA &amp; _SMS terpisah</p>
+                  </div>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input type="radio" name="hybridOutputOption" value="merge" class="h-3.5 w-3.5 text-brand-600" />
+                  <div>
+                    <p class="text-xs font-bold text-slate-800">Gabung 1 File</p>
+                    <p class="text-[10px] text-slate-500">Seluruh MSISDN disatukan</p>
+                  </div>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input type="radio" name="hybridOutputOption" value="both" class="h-3.5 w-3.5 text-brand-600" />
+                  <div>
+                    <p class="text-xs font-bold text-slate-800">Simpan Keduanya</p>
+                    <p class="text-[10px] text-slate-500">File gabungan + per channel</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Opsi Filter Pool Non-WA Saja (Khusus Single Non-WA Channel: SMS / POPUP / MMS) -->
+            <div id="nonWaOnlyWrap" class="hidden pt-2 border-t border-slate-200/80">
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Sumber Pool MSISDN untuk Channel Non-WA</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input type="radio" name="nonWaPoolMode" value="all" checked class="h-3.5 w-3.5 text-brand-600" />
+                  <div>
+                    <p class="text-xs font-bold text-slate-800">Semua MSISDN di Pool (WA + Non-WA)</p>
+                    <p class="text-[10px] text-slate-500">Maksimalkan jangkauan dari seluruh nomor valid</p>
+                  </div>
+                </label>
+                <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50/40">
+                  <input type="radio" name="nonWaPoolMode" value="non_wa_only" class="h-3.5 w-3.5 text-brand-600" />
+                  <div>
+                    <p class="text-xs font-bold text-slate-800">Khusus Nomor Non-WA Saja</p>
+                    <p class="text-[10px] text-slate-500">Hanya nomor dengan status WA = N</p>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Input Budget Rupiah Terformat + Tombol Preset Cepat -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="budgetInput" class="block text-xs font-semibold text-slate-700">
+                Total Budget Campaign <span class="text-brand-600">*</span>
+              </label>
+              <span id="fullPoolCostHint" class="text-[11px] font-semibold text-indigo-700">
+                Biaya Full Pool Aktif: Rp 0
+              </span>
+            </div>
+            <div class="relative">
+              <input
+                id="budgetInput"
+                type="text"
+                inputmode="numeric"
+                value="Rp 5.000.000"
+                placeholder="Rp 5.000.000"
+                class="w-full px-4 py-3 text-base font-extrabold font-mono text-slate-900 bg-white border-2 border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-600 transition"
+              />
+            </div>
+
+            <!-- Preset Cepat Budget -->
+            <div class="mt-2 flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] text-slate-500 mr-1">Preset cepat:</span>
+              <button type="button" data-budget-add="500000" class="budget-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                +500 Rb
+              </button>
+              <button type="button" data-budget-add="1000000" class="budget-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                +1 Juta
+              </button>
+              <button type="button" data-budget-add="5000000" class="budget-preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                +5 Juta
+              </button>
+              <button type="button" id="useFullPoolBudgetBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer">
+                Gunakan Estimasi Full Pool
+              </button>
+              <button type="button" id="clearBudgetBtn" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer">
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Kalkulator Estimasi Kuota & Biaya Real-Time Kanan (5 Kolom) -->
+        <div class="lg:col-span-5 flex flex-col justify-between rounded-2xl bg-slate-900 text-white p-5 shadow-lg">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[10px] font-bold uppercase tracking-widest text-brand-500">Simulasi Pra-Eksekusi</span>
+                <h3 class="text-sm font-bold text-white mt-0.5">Kalkulator Estimasi Kuota &amp; Biaya</h3>
+              </div>
+              <span id="estModeBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-200 border border-slate-700">
+                HYBRID
+              </span>
+            </div>
+
+            <!-- Info Pool Teritori Aktif -->
+            <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs space-y-1.5">
+              <div class="flex items-center justify-between text-slate-300">
+                <span>Cakupan Pool Aktif</span>
+                <span id="estActiveTerritoryLabel" class="font-semibold text-white">Semua Teritori</span>
+              </div>
+              <div class="flex items-center justify-between text-slate-400 text-[11px]">
+                <span>Stok Tersedia (WA / Non-WA)</span>
+                <span id="estAvailableStockLabel" class="font-mono text-slate-200">0 / 0</span>
+              </div>
+            </div>
+
+            <!-- Estimasi Total MSISDN & Biaya -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700">
+                <p class="text-[11px] text-slate-400">Estimasi Kuota Pool</p>
+                <p id="estTotalQuota" class="mt-1 text-xl font-extrabold font-mono text-emerald-400">0</p>
+                <p id="estCcExtraNote" class="mt-0.5 text-[10px] text-slate-400">+ 0 nomor CC di atas</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-800/60 border border-slate-700">
+                <p class="text-[11px] text-slate-400">Estimasi Biaya Terpakai</p>
+                <p id="estTotalCost" class="mt-1 text-base sm:text-lg font-extrabold font-mono text-white">Rp 0</p>
+                <p id="estRemainingBudget" class="mt-0.5 text-[10px] text-amber-300">Sisa: Rp 0</p>
+              </div>
+            </div>
+
+            <!-- Rincian Estimasi per Channel -->
+            <div class="space-y-2">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Rincian Alokasi Channel</p>
+              <div id="estChannelBreakdownList" class="space-y-2 text-xs"></div>
+            </div>
+
+            <!-- Pesan Validasi Pra-Generate -->
+            <div id="estWarningBox" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-200 leading-relaxed"></div>
+          </div>
+
+          <!-- Tombol Eksekusi Generate ke Google Drive -->
+          <div class="mt-6 pt-4 border-t border-slate-800 space-y-2.5">
+            <button
+              id="generateBtn"
+              type="button"
+              class="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl text-sm font-extrabold bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-500 hover:to-brand-600 text-white shadow-lg shadow-brand-600/30 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              <svg id="generateSpinner" class="hidden w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+              </svg>
+              <svg id="generateIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span id="generateBtnLabel">Generate ke Google Drive</span>
+            </button>
+            <p class="text-[11px] text-center text-slate-400">
+              Jika nama file sudah ada di Drive, suffix timestamp <code class="font-mono text-slate-300">_HHMMSS</code> ditambahkan otomatis.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PANEL HASIL EKSEKUSI & AUDIT DISTRIBUSI                             -->
+    <!-- =================================================================== -->
+    <section id="auditResultSection" class="hidden bg-white rounded-2xl border-2 border-emerald-500/60 shadow-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-emerald-100 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center h-6 px-2.5 rounded-md bg-emerald-600 text-white text-xs font-bold">
+            Selesai
+          </span>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
+            Hasil Eksekusi &amp; Audit Campaign: <span id="auditCampaignName" class="font-mono text-emerald-800">-</span>
+          </h2>
+        </div>
+        <span id="auditTimestampBadge" class="text-xs text-emerald-800 font-medium">Tersimpan di Google Drive</span>
+      </div>
+
+      <div class="p-5 space-y-6">
+        <!-- Ringkasan Eksekusi Utama -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200">
+            <p class="text-xs font-semibold text-emerald-800">Total MSISDN Broadcast (Pool)</p>
+            <p id="auditTotalBroadcast" class="mt-1 text-2xl font-extrabold text-emerald-950 font-mono">0</p>
+            <p class="mt-1 text-[11px] text-emerald-700">Belum termasuk baris CC</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-xs font-semibold text-slate-600">Total Biaya Terpakai</p>
+            <p id="auditTotalCost" class="mt-1 text-2xl font-extrabold text-slate-900 font-mono">Rp 0</p>
+            <p class="mt-1 text-[11px] text-slate-500">Sesuai tarif channel aktif</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-amber-50/60 border border-amber-200">
+            <p class="text-xs font-semibold text-amber-800">Sisa Budget</p>
+            <p id="auditRemainingBudget" class="mt-1 text-2xl font-extrabold text-amber-950 font-mono">Rp 0</p>
+            <p class="mt-1 text-[11px] text-amber-700">Selisih dari budget input</p>
+          </div>
+
+          <div class="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200">
+            <p class="text-xs font-semibold text-indigo-800">Nomor CC Disisipkan</p>
+            <p id="auditCcCount" class="mt-1 text-2xl font-extrabold text-indigo-950 font-mono">0</p>
+            <p class="mt-1 text-[11px] text-indigo-700">Berada di baris paling atas file</p>
+          </div>
+        </div>
+
+        <!-- Daftar File Tersimpan di Google Drive & Rincian Biaya per Channel -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Daftar File Output Google Drive -->
+          <div class="lg:col-span-7 border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">File Tersimpan di Google Drive</h3>
+                <span id="savedFilesCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                  0 file
+                </span>
+              </div>
+              <button
+                id="downloadAllZipBtn"
+                type="button"
+                class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed transition shadow-sm cursor-pointer"
+              >
+                <svg id="downloadZipSpinner" class="hidden w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+                <svg id="downloadZipIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span id="downloadZipBtnLabel">Download Semua (.zip)</span>
+              </button>
+            </div>
+            <div id="savedFilesListContainer" class="divide-y divide-slate-100 bg-white"></div>
+          </div>
+
+          <!-- Tabel Channel Breakdown -->
+          <div class="lg:col-span-5 border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Rincian Realisasi per Channel</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-xs">
+                <thead class="bg-slate-50/70 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2.5 text-left font-bold">Channel</th>
+                    <th class="px-4 py-2.5 text-right font-bold">Kuota</th>
+                    <th class="px-4 py-2.5 text-right font-bold">Tarif</th>
+                    <th class="px-4 py-2.5 text-right font-bold">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody id="channelBreakdownTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Audit Distribusi Teritori & Preview Top 10 Baris Pertama -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Audit Pemerataan Teritori -->
+          <div class="lg:col-span-7 border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Audit Distribusi Teritori (Water-Filling)</h3>
+              <span id="auditTerritoryCountBadge" class="text-[11px] font-semibold text-slate-500">0 teritori</span>
+            </div>
+            <div class="max-h-80 overflow-y-auto custom-scroll">
+              <table class="min-w-full text-xs">
+                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-4 py-2.5 text-left font-bold">Teritori</th>
+                    <th class="px-4 py-2.5 text-right font-bold">Stok Pool</th>
+                    <th class="px-4 py-2.5 text-right font-bold">Terpilih</th>
+                    <th class="px-4 py-2.5 text-left font-bold w-36">Serapan</th>
+                  </tr>
+                </thead>
+                <tbody id="territoryAuditTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Preview 10 Baris Pertama -->
+          <div class="lg:col-span-5 border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Preview 10 Baris Pertama Output</h3>
+              <span class="text-[11px] text-slate-500 font-mono">msisdn</span>
+            </div>
+            <div id="previewTop10Container" class="max-h-80 overflow-y-auto custom-scroll divide-y divide-slate-100 bg-white"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
+    WL Campaign Automation Dashboard &bull; FastAPI Google Colab + Google Drive Bridge &bull; Regional Sulawesi
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- VANILLA JAVASCRIPT (ES6+)                                             -->
+  <!-- ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      // Kunci penyimpanan konfigurasi koneksi di browser
+      const STORAGE_KEYS = {
+        NGROK_URL: 'wl_campaign_ngrok_url',
+        API_KEY: 'wl_campaign_api_key',
+      };
+
+      const NEW_MONTH_SENTINEL = '__NEW_MONTH__';
+      const COL_NONE_SENTINEL = '__NONE__';
+
+      // State aplikasi terpusat
+      const state = {
+        isConnected: false,
+        baseDir: '',
+        currentMonth: '',
+        folders: [],
+        activeMonth: '',
+        activeFolderPath: '',
+        files: [],
+        selectedFilenames: new Set(),
+        inspectData: null, // Menyimpan response POST /api/inspect
+        inspectSessionMonth: '', // Menyimpan bulan sesi inspect aktif untuk fallback download
+        lastGeneratedBatch: null, // Menyimpan konteks saved_files & campaign_name untuk Download Semua (.zip)
+        selectedTerritories: new Set(),
+        territorySearchQuery: '',
+        lastEstimatedFullPoolCost: 0,
+        isBusy: false,
+      };
+
+      // Referensi elemen DOM
+      const dom = {
+        toastContainer: document.getElementById('toastContainer'),
+        loadingOverlay: document.getElementById('loadingOverlay'),
+        loadingTitle: document.getElementById('loadingTitle'),
+        loadingSubtitle: document.getElementById('loadingSubtitle'),
+
+        ngrokUrlInput: document.getElementById('ngrokUrlInput'),
+        apiKeyInput: document.getElementById('apiKeyInput'),
+        toggleApiKeyBtn: document.getElementById('toggleApiKeyBtn'),
+        eyeOpenIcon: document.getElementById('eyeOpenIcon'),
+        eyeClosedIcon: document.getElementById('eyeClosedIcon'),
+        testConnectionBtn: document.getElementById('testConnectionBtn'),
+        testConnSpinner: document.getElementById('testConnSpinner'),
+        testConnBtnLabel: document.getElementById('testConnBtnLabel'),
+        connBadgeDesktop: document.getElementById('connBadgeDesktop'),
+        connBadgeMobile: document.getElementById('connBadgeMobile'),
+        connectionStatusDetail: document.getElementById('connectionStatusDetail'),
+
+        stepPill1: document.getElementById('stepPill1'),
+        stepPill2: document.getElementById('stepPill2'),
+        stepPill3: document.getElementById('stepPill3'),
+        stepPill4: document.getElementById('stepPill4'),
+
+        activeFolderBadge: document.getElementById('activeFolderBadge'),
+        monthSelect: document.getElementById('monthSelect'),
+        customMonthContainer: document.getElementById('customMonthContainer'),
+        customMonthInput: document.getElementById('customMonthInput'),
+        applyCustomMonthBtn: document.getElementById('applyCustomMonthBtn'),
+        step1ToolbarRight: document.getElementById('step1ToolbarRight'),
+        showAllFilesToggle: document.getElementById('showAllFilesToggle'),
+        refreshFilesBtn: document.getElementById('refreshFilesBtn'),
+        selectedFilesCountBadge: document.getElementById('selectedFilesCountBadge'),
+        selectAllFilesBtn: document.getElementById('selectAllFilesBtn'),
+        resetFilesBtn: document.getElementById('resetFilesBtn'),
+        filesListContainer: document.getElementById('filesListContainer'),
+        inspectBtn: document.getElementById('inspectBtn'),
+        inspectSpinner: document.getElementById('inspectSpinner'),
+        inspectIcon: document.getElementById('inspectIcon'),
+        inspectBtnLabel: document.getElementById('inspectBtnLabel'),
+
+        step2Section: document.getElementById('step2Section'),
+        sessionIdBadge: document.getElementById('sessionIdBadge'),
+        statTotalRaw: document.getElementById('statTotalRaw'),
+        statValidUnique: document.getElementById('statValidUnique'),
+        statValidPct: document.getElementById('statValidPct'),
+        statWaCount: document.getElementById('statWaCount'),
+        statWaPct: document.getElementById('statWaPct'),
+        statNonWaCount: document.getElementById('statNonWaCount'),
+        statNonWaPct: document.getElementById('statNonWaPct'),
+        mappingNoticeBox: document.getElementById('mappingNoticeBox'),
+
+        mapMsisdnSelect: document.getElementById('mapMsisdnSelect'),
+        mapRegionalSelect: document.getElementById('mapRegionalSelect'),
+        mapWaFlagSelect: document.getElementById('mapWaFlagSelect'),
+        mapTeritoriSelect: document.getElementById('mapTeritoriSelect'),
+        resetMappingBtn: document.getElementById('resetMappingBtn'),
+        reapplyMappingBtn: document.getElementById('reapplyMappingBtn'),
+
+        shuffleToggle: document.getElementById('shuffleToggle'),
+        territorySummaryBadge: document.getElementById('territorySummaryBadge'),
+        territorySearchInput: document.getElementById('territorySearchInput'),
+        selectAllTerritoriesBtn: document.getElementById('selectAllTerritoriesBtn'),
+        clearTerritoriesBtn: document.getElementById('clearTerritoriesBtn'),
+        territorySelectionHint: document.getElementById('territorySelectionHint'),
+        territoriesListContainer: document.getElementById('territoriesListContainer'),
+
+        step3Section: document.getElementById('step3Section'),
+        campaignNameInput: document.getElementById('campaignNameInput'),
+        sanitizedFilenamePreview: document.getElementById('sanitizedFilenamePreview'),
+        outputFormatSelect: document.getElementById('outputFormatSelect'),
+        ccRawInput: document.getElementById('ccRawInput'),
+        ccValidBadge: document.getElementById('ccValidBadge'),
+        ccPreviewHint: document.getElementById('ccPreviewHint'),
+
+        fallbackChannelWrap: document.getElementById('fallbackChannelWrap'),
+        fallbackChannelSelect: document.getElementById('fallbackChannelSelect'),
+        tarifWaWrap: document.getElementById('tarifWaWrap'),
+        tarifWaInput: document.getElementById('tarifWaInput'),
+        tarifFallbackWrap: document.getElementById('tarifFallbackWrap'),
+        tarifFallbackLabel: document.getElementById('tarifFallbackLabel'),
+        tarifFallbackInput: document.getElementById('tarifFallbackInput'),
+        hybridOutputOptionWrap: document.getElementById('hybridOutputOptionWrap'),
+        nonWaOnlyWrap: document.getElementById('nonWaOnlyWrap'),
+
+        budgetInput: document.getElementById('budgetInput'),
+        fullPoolCostHint: document.getElementById('fullPoolCostHint'),
+        useFullPoolBudgetBtn: document.getElementById('useFullPoolBudgetBtn'),
+        clearBudgetBtn: document.getElementById('clearBudgetBtn'),
+
+        estModeBadge: document.getElementById('estModeBadge'),
+        estActiveTerritoryLabel: document.getElementById('estActiveTerritoryLabel'),
+        estAvailableStockLabel: document.getElementById('estAvailableStockLabel'),
+        estTotalQuota: document.getElementById('estTotalQuota'),
+        estCcExtraNote: document.getElementById('estCcExtraNote'),
+        estTotalCost: document.getElementById('estTotalCost'),
+        estRemainingBudget: document.getElementById('estRemainingBudget'),
+        estChannelBreakdownList: document.getElementById('estChannelBreakdownList'),
+        estWarningBox: document.getElementById('estWarningBox'),
+        generateBtn: document.getElementById('generateBtn'),
+        generateSpinner: document.getElementById('generateSpinner'),
+        generateIcon: document.getElementById('generateIcon'),
+        generateBtnLabel: document.getElementById('generateBtnLabel'),
+
+        auditResultSection: document.getElementById('auditResultSection'),
+        auditCampaignName: document.getElementById('auditCampaignName'),
+        auditTimestampBadge: document.getElementById('auditTimestampBadge'),
+        auditTotalBroadcast: document.getElementById('auditTotalBroadcast'),
+        auditTotalCost: document.getElementById('auditTotalCost'),
+        auditRemainingBudget: document.getElementById('auditRemainingBudget'),
+        auditCcCount: document.getElementById('auditCcCount'),
+        savedFilesCountBadge: document.getElementById('savedFilesCountBadge'),
+        downloadAllZipBtn: document.getElementById('downloadAllZipBtn'),
+        downloadZipSpinner: document.getElementById('downloadZipSpinner'),
+        downloadZipIcon: document.getElementById('downloadZipIcon'),
+        downloadZipBtnLabel: document.getElementById('downloadZipBtnLabel'),
+        savedFilesListContainer: document.getElementById('savedFilesListContainer'),
+        channelBreakdownTableBody: document.getElementById('channelBreakdownTableBody'),
+        auditTerritoryCountBadge: document.getElementById('auditTerritoryCountBadge'),
+        territoryAuditTableBody: document.getElementById('territoryAuditTableBody'),
+        previewTop10Container: document.getElementById('previewTop10Container'),
+      };
+
+      // =====================================================================
+      // FUNGSI UTILITAS FORMAT & KEAMANAN XSS
+      // =====================================================================
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatNumber(num) {
+        const parsed = Number(num) || 0;
+        return new Intl.NumberFormat('id-ID').format(Math.round(parsed));
+      }
+
+      function formatRupiah(num) {
+        const parsed = Number(num) || 0;
+        return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(parsed));
+      }
+
+      function parseDigits(raw, fallback = 0) {
+        const digits = String(raw ?? '').replace(/\D/g, '');
+        if (!digits) return fallback;
+        const val = parseInt(digits, 10);
+        return Number.isFinite(val) ? val : fallback;
+      }
+
+      function cleanNgrokUrl(rawUrl) {
+        return String(rawUrl ?? '').trim().replace(/\/+$/, '');
+      }
+
+      /**
+       * Menyamakan sanitasi nama file output dengan sanitize_filename() di backend
+       */
+      function sanitizeFilenameClient(rawName) {
+        return String(rawName ?? '')
+          .trim()
+          .replace(/\s+/g, '_')
+          .replace(/[^\w\-.]/g, '');
+      }
+
+      /**
+       * Menyamakan logika normalisasi_msisdn() dengan backend (08/8 -> 628, panjang 10-15 digit)
+       */
+      function normalizeMsisdn(rawVal) {
+        if (rawVal === null || rawVal === undefined) return null;
+        let s = String(rawVal).trim().replace(/\.0+$/, '');
+        s = s.replace(/\D/g, '');
+        if (s.startsWith('08')) {
+          s = '62' + s.slice(1);
+        } else if (s.startsWith('8')) {
+          s = '62' + s;
+        }
+        if (s.startsWith('628') && s.length >= 10 && s.length <= 15) {
+          return s;
+        }
+        return null;
+      }
+
+      function parseCcNumbers(ccRawText) {
+        const raw = String(ccRawText ?? '').trim();
+        if (!raw) return { validList: [], invalidList: [] };
+
+        const tokens = raw.split(/[,\s;]+/).filter(Boolean);
+        const validList = [];
+        const invalidList = [];
+
+        for (const token of tokens) {
+          const norm = normalizeMsisdn(token);
+          if (norm) {
+            if (!validList.includes(norm)) {
+              validList.push(norm);
+            }
+          } else {
+            invalidList.push(token);
+          }
+        }
+        return { validList, invalidList };
+      }
+
+      function getRadioValue(name, defaultValue = '') {
+        const checked = document.querySelector(`input[name="${name}"]:checked`);
+        return checked ? checked.value : defaultValue;
+      }
+
+      function setRadioValue(name, targetValue) {
+        const input = document.querySelector(`input[name="${name}"][value="${targetValue}"]`);
+        if (input) input.checked = true;
+      }
+
+      // =====================================================================
+      // NOTIFIKASI TOAST & LOADING OVERLAY
+      // =====================================================================
+      function showToast(message, type = 'info') {
+        const styles = {
+          success: 'bg-emerald-950 text-emerald-50 border-emerald-700',
+          error: 'bg-rose-950 text-rose-50 border-rose-700',
+          warning: 'bg-amber-950 text-amber-50 border-amber-700',
+          info: 'bg-slate-900 text-slate-50 border-slate-700',
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto flex items-start justify-between gap-3 px-4 py-3 rounded-xl border shadow-lg text-xs font-medium transition-all duration-200 ${styles[type] || styles.info}`;
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'leading-relaxed';
+        textSpan.textContent = message;
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'text-white/70 hover:text-white font-bold text-sm leading-none shrink-0 cursor-pointer';
+        closeBtn.textContent = '×';
+        closeBtn.addEventListener('click', () => toast.remove());
+
+        toast.appendChild(textSpan);
+        toast.appendChild(closeBtn);
+        dom.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          if (toast.parentNode) toast.remove();
+        }, 5500);
+      }
+
+      function setOverlayLoading(visible, title = '', subtitle = '') {
+        if (visible) {
+          dom.loadingTitle.textContent = title || 'Memproses Data...';
+          dom.loadingSubtitle.textContent = subtitle || 'Mohon tunggu sebentar.';
+          dom.loadingOverlay.classList.remove('hidden');
+        } else {
+          dom.loadingOverlay.classList.add('hidden');
+        }
+      }
+
+      function updateStepperProgress(maxActiveStep) {
+        const pills = [dom.stepPill1, dom.stepPill2, dom.stepPill3, dom.stepPill4];
+        pills.forEach((pill, index) => {
+          const stepNum = index + 1;
+          const badge = pill.firstElementChild;
+          if (stepNum <= maxActiveStep) {
+            pill.className = 'flex items-center gap-3 p-3 rounded-xl bg-white border-2 border-brand-600 shadow-sm';
+            badge.className = 'h-7 w-7 rounded-lg bg-brand-600 text-white font-bold text-xs flex items-center justify-center shrink-0';
+          } else {
+            pill.className = 'flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 opacity-70';
+            badge.className = 'h-7 w-7 rounded-lg bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0';
+          }
+        });
+      }
+
+      // =====================================================================
+      // WRAPPER KOMUNIKASI API KE FASTAPI + NGROK
+      // =====================================================================
+      function saveCredentialsToStorage() {
+        const cleanedUrl = cleanNgrokUrl(dom.ngrokUrlInput.value);
+        const apiKey = dom.apiKeyInput.value.trim();
+        try {
+          localStorage.setItem(STORAGE_KEYS.NGROK_URL, cleanedUrl);
+          localStorage.setItem(STORAGE_KEYS.API_KEY, apiKey);
+        } catch (_) {
+          // Abaikan bila mode private browser membatasi localStorage
+        }
+      }
+
+      function loadCredentialsFromStorage() {
+        try {
+          const savedUrl = localStorage.getItem(STORAGE_KEYS.NGROK_URL) || '';
+          const savedKey = localStorage.getItem(STORAGE_KEYS.API_KEY) || '';
+          if (savedUrl) dom.ngrokUrlInput.value = savedUrl;
+          if (savedKey) dom.apiKeyInput.value = savedKey;
+        } catch (_) {
+          // Abaikan error akses storage
+        }
+      }
+
+      async function apiFetch(endpointPath, options = {}) {
+        const baseUrl = cleanNgrokUrl(dom.ngrokUrlInput.value);
+        const apiKey = dom.apiKeyInput.value.trim();
+
+        if (dom.ngrokUrlInput.value !== baseUrl) {
+          dom.ngrokUrlInput.value = baseUrl;
+        }
+        saveCredentialsToStorage();
+
+        if (!baseUrl) {
+          throw new Error('Backend URL (Ngrok) belum diisi. Salin Public Ngrok URL dari sel Google Colab.');
+        }
+        if (!/^https?:\/\//i.test(baseUrl)) {
+          throw new Error('Format Backend URL tidak valid. Gunakan awalan https:// atau http://.');
+        }
+        if (!apiKey) {
+          throw new Error('API Key belum diisi. Salin X-API-Key dari output Google Colab.');
+        }
+
+        const headers = {
+          'Accept': 'application/json',
+          'X-API-Key': apiKey,
+          'ngrok-skip-browser-warning': 'true',
+          ...(options.headers || {}),
+        };
+
+        if (options.body && !headers['Content-Type']) {
+          headers['Content-Type'] = 'application/json';
+        }
+
+        let response;
+        try {
+          response = await fetch(`${baseUrl}${endpointPath}`, {
+            ...options,
+            headers,
+          });
+        } catch (networkErr) {
+          throw new Error(
+            'Gagal menghubungi server Ngrok/Colab. Pastikan runtime Google Colab masih berjalan dan URL Ngrok benar.'
+          );
+        }
+
+        const contentType = response.headers.get('content-type') || '';
+        let payload = null;
+        if (contentType.includes('application/json')) {
+          payload = await response.json();
+        } else {
+          const rawText = await response.text();
+          if (!response.ok) {
+            throw new Error(`Server mengembalikan HTTP ${response.status}. Pastikan URL Ngrok mengarah ke FastAPI Colab.`);
+          }
+          try {
+            payload = JSON.parse(rawText);
+          } catch (_) {
+            throw new Error('Respons server bukan format JSON yang valid. Periksa URL Ngrok Anda.');
+          }
+        }
+
+        if (!response.ok) {
+          let detailMsg = `Terjadi kesalahan HTTP ${response.status}.`;
+          if (payload && payload.detail) {
+            if (typeof payload.detail === 'string') {
+              detailMsg = payload.detail;
+            } else if (Array.isArray(payload.detail)) {
+              detailMsg = payload.detail
+                .map((item) => `${(item.loc || []).slice(-1)[0] || 'input'}: ${item.msg}`)
+                .join('; ');
+            }
+          }
+          throw new Error(detailMsg);
+        }
+
+        return payload;
+      }
+
+      /**
+       * Mengekstrak nama file dari header Content-Disposition jika tersedia
+       */
+      function extractFilenameFromDisposition(dispositionHeader, fallbackFilename) {
+        const rawHeader = String(dispositionHeader || '');
+        if (rawHeader) {
+          // Prioritaskan format RFC 5987: filename*=UTF-8''nama_file.csv
+          const utf8Match = rawHeader.match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
+          if (utf8Match && utf8Match[1]) {
+            try {
+              const decoded = decodeURIComponent(utf8Match[1].trim().replace(/^["']|["']$/g, ''));
+              const base = decoded.split(/[\\/]/).pop();
+              if (base) return base;
+            } catch (_) {
+              // Lanjut ke pencocokan filename biasa jika decode gagal
+            }
+          }
+
+          const plainMatch = rawHeader.match(/filename\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\r\n]+))/i);
+          const candidate = plainMatch ? (plainMatch[1] || plainMatch[2] || plainMatch[3] || '').trim() : '';
+          if (candidate) {
+            const base = candidate.split(/[\\/]/).pop();
+            if (base) return base;
+          }
+        }
+        return fallbackFilename || 'campaign_output.csv';
+      }
+
+      /**
+       * Mengunduh file binary/teks dari backend via fetch() + Blob dengan header X-API-Key & Ngrok
+       */
+      async function apiDownloadBlob(endpointPath, options = {}, fallbackFilename = 'campaign_output.csv') {
+        const baseUrl = cleanNgrokUrl(dom.ngrokUrlInput.value);
+        const apiKey = dom.apiKeyInput.value.trim();
+
+        if (dom.ngrokUrlInput.value !== baseUrl) {
+          dom.ngrokUrlInput.value = baseUrl;
+        }
+        saveCredentialsToStorage();
+
+        if (!baseUrl) {
+          throw new Error('Backend URL (Ngrok) belum diisi. Salin Public Ngrok URL dari sel Google Colab.');
+        }
+        if (!/^https?:\/\//i.test(baseUrl)) {
+          throw new Error('Format Backend URL tidak valid. Gunakan awalan https:// atau http://.');
+        }
+        if (!apiKey) {
+          throw new Error('API Key belum diisi. Salin X-API-Key dari output Google Colab.');
+        }
+
+        const headers = {
+          'X-API-Key': apiKey,
+          'ngrok-skip-browser-warning': 'true',
+          ...(options.headers || {}),
+        };
+
+        if (options.body && !headers['Content-Type']) {
+          headers['Content-Type'] = 'application/json';
+        }
+
+        let response;
+        try {
+          response = await fetch(`${baseUrl}${endpointPath}`, {
+            ...options,
+            headers,
+          });
+        } catch (_) {
+          throw new Error(
+            'Gagal menghubungi server Ngrok/Colab saat mengunduh file. Pastikan runtime Google Colab masih aktif.'
+          );
+        }
+
+        if (!response.ok) {
+          let detailMsg = `Gagal mengunduh file (HTTP ${response.status}).`;
+          const contentType = response.headers.get('content-type') || '';
+          try {
+            if (contentType.includes('application/json')) {
+              const errJson = await response.json();
+              if (errJson && errJson.detail) {
+                if (typeof errJson.detail === 'string') {
+                  detailMsg = errJson.detail;
+                } else if (Array.isArray(errJson.detail)) {
+                  detailMsg = errJson.detail
+                    .map((item) => `${(item.loc || []).slice(-1)[0] || 'input'}: ${item.msg}`)
+                    .join('; ');
+                }
+              }
+            } else {
+              const rawErr = (await response.text()).trim();
+              if (rawErr) {
+                const parsed = JSON.parse(rawErr);
+                if (parsed && typeof parsed.detail === 'string') {
+                  detailMsg = parsed.detail;
+                }
+              }
+            }
+          } catch (_) {
+            // Gunakan pesan fallback HTTP status jika body error bukan JSON
+          }
+          throw new Error(detailMsg);
+        }
+
+        const blob = await response.blob();
+        const disposition = response.headers.get('content-disposition');
+        const resolvedFilename = extractFilenameFromDisposition(disposition, fallbackFilename);
+
+        const objectUrl = URL.createObjectURL(blob);
+        const tempLink = document.createElement('a');
+        tempLink.href = objectUrl;
+        tempLink.download = resolvedFilename;
+        tempLink.className = 'hidden';
+        document.body.appendChild(tempLink);
+        tempLink.click();
+        tempLink.remove();
+
+        setTimeout(() => {
+          URL.revokeObjectURL(objectUrl);
+        }, 1000);
+
+        return resolvedFilename;
+      }
+
+      // =====================================================================
+      // HEADER CONFIG BAR: TEST CONNECTION & FOLDER BULAN
+      // =====================================================================
+      function setConnectionBadge(status, message = '', baseDir = '') {
+        const configs = {
+          connected: {
+            cls: 'items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0',
+            dot: 'h-2 w-2 rounded-full bg-emerald-500',
+            label: 'Terhubung',
+          },
+          error: {
+            cls: 'items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0',
+            dot: 'h-2 w-2 rounded-full bg-rose-500',
+            label: 'Koneksi Gagal',
+          },
+          checking: {
+            cls: 'items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 shrink-0',
+            dot: 'h-2 w-2 rounded-full bg-amber-500 animate-pulse',
+            label: 'Memeriksa...',
+          },
+          idle: {
+            cls: 'items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0',
+            dot: 'h-2 w-2 rounded-full bg-slate-400',
+            label: 'Belum Terhubung',
+          },
+        };
+
+        const cfg = configs[status] || configs.idle;
+        dom.connBadgeDesktop.className = `hidden lg:inline-flex ${cfg.cls}`;
+        dom.connBadgeMobile.className = `lg:hidden inline-flex ${cfg.cls}`;
+
+        const badgeInner = `<span class="${cfg.dot}"></span><span>${escapeHtml(cfg.label)}</span>`;
+        dom.connBadgeDesktop.innerHTML = badgeInner;
+        dom.connBadgeMobile.innerHTML = badgeInner;
+
+        if (status === 'connected' && baseDir) {
+          dom.connectionStatusDetail.classList.remove('hidden');
+          dom.connectionStatusDetail.innerHTML = `
+            <span class="text-emerald-700 font-medium">Koneksi ke Google Colab berhasil diverifikasi.</span>
+            <span class="text-slate-500 font-mono text-[11px]">Base Drive: ${escapeHtml(baseDir)}</span>
+          `;
+        } else if (status === 'error' && message) {
+          dom.connectionStatusDetail.classList.remove('hidden');
+          dom.connectionStatusDetail.innerHTML = `
+            <span class="text-rose-700 font-semibold">Gagal terhubung: ${escapeHtml(message)}</span>
+          `;
+        } else {
+          dom.connectionStatusDetail.classList.add('hidden');
+          dom.connectionStatusDetail.innerHTML = '';
+        }
+      }
+
+      function populateMonthDropdown(folders, currentMonth, preferredMonth = '') {
+        const uniqueFolders = Array.from(new Set(folders || []));
+        // Pastikan current_month tetap mudah dipilih walau foldernya belum pernah dibuat di Drive
+        if (currentMonth && !uniqueFolders.some((f) => f.toLowerCase() === currentMonth.toLowerCase())) {
+          uniqueFolders.push(currentMonth);
+        }
+
+        dom.monthSelect.innerHTML = '';
+
+        if (uniqueFolders.length === 0) {
+          const emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = '-- Belum ada folder bulan --';
+          dom.monthSelect.appendChild(emptyOpt);
+        } else {
+          uniqueFolders.forEach((folderName) => {
+            const opt = document.createElement('option');
+            opt.value = folderName;
+            const isCurrent = currentMonth && folderName.toLowerCase() === currentMonth.toLowerCase();
+            const existsOnDrive = (folders || []).some((f) => f.toLowerCase() === folderName.toLowerCase());
+            if (isCurrent && !existsOnDrive) {
+              opt.textContent = `${folderName} (Bulan Ini - Buat Otomatis)`;
+            } else if (isCurrent) {
+              opt.textContent = `${folderName} (Bulan Ini)`;
+            } else {
+              opt.textContent = folderName;
+            }
+            dom.monthSelect.appendChild(opt);
+          });
+        }
+
+        const createNewOpt = document.createElement('option');
+        createNewOpt.value = NEW_MONTH_SENTINEL;
+        createNewOpt.textContent = '+ Buat / Ketik Folder Bulan Baru...';
+        dom.monthSelect.appendChild(createNewOpt);
+
+        // Tentukan folder bulan yang otomatis terpilih
+        let target = preferredMonth;
+        if (!target || !uniqueFolders.some((f) => f.toLowerCase() === target.toLowerCase())) {
+          const matchCurrent = uniqueFolders.find(
+            (f) => currentMonth && f.toLowerCase() === currentMonth.toLowerCase()
+          );
+          target = matchCurrent || uniqueFolders[uniqueFolders.length - 1] || '';
+        } else {
+          target = uniqueFolders.find((f) => f.toLowerCase() === target.toLowerCase()) || target;
+        }
+
+        if (target) {
+          dom.monthSelect.value = target;
+          state.activeMonth = target;
+          toggleCustomMonthInput(false);
+        }
+      }
+
+      function toggleCustomMonthInput(visible) {
+        if (visible) {
+          dom.customMonthContainer.classList.remove('hidden');
+          dom.step1ToolbarRight.className = 'md:col-span-3 flex flex-wrap items-center justify-between sm:justify-end gap-3';
+          dom.customMonthInput.focus();
+        } else {
+          dom.customMonthContainer.classList.add('hidden');
+          dom.step1ToolbarRight.className = 'md:col-span-7 flex flex-wrap items-center justify-between sm:justify-end gap-3';
+        }
+      }
+
+      async function handleTestConnection(silentToast = false) {
+        if (state.isBusy) return;
+        state.isBusy = true;
+        dom.testConnSpinner.classList.remove('hidden');
+        dom.testConnBtnLabel.textContent = 'Menghubungkan...';
+        setConnectionBadge('checking');
+
+        try {
+          const data = await apiFetch('/api/folders', { method: 'GET' });
+          state.isConnected = true;
+          state.baseDir = data.base_dir || '';
+          state.currentMonth = data.current_month || '';
+          state.folders = Array.isArray(data.folders) ? data.folders : [];
+
+          setConnectionBadge('connected', '', state.baseDir);
+          populateMonthDropdown(state.folders, state.currentMonth, state.activeMonth);
+
+          if (!silentToast) {
+            showToast(`Terhubung ke server Colab! Memuat folder bulan ${state.activeMonth || state.currentMonth}.`, 'success');
+          }
+
+          if (state.activeMonth) {
+            await loadFilesForActiveMonth(true);
+          }
+        } catch (err) {
+          state.isConnected = false;
+          setConnectionBadge('error', err.message);
+          showToast(err.message, 'error');
+        } finally {
+          state.isBusy = false;
+          dom.testConnSpinner.classList.add('hidden');
+          dom.testConnBtnLabel.textContent = 'Test Connection';
+        }
+      }
+
+      // =====================================================================
+      // STEP 1: DAFTAR FILE WL & ANALISIS FILE (POST /api/inspect)
+      // =====================================================================
+      async function loadFilesForActiveMonth(preserveSelection = false) {
+        const bulan = state.activeMonth.trim();
+        if (!bulan) return;
+
+        const showAll = dom.showAllFilesToggle.checked;
+        dom.filesListContainer.innerHTML = `
+          <div class="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+            <span class="h-4 w-4 rounded-full border-2 border-slate-300 border-t-brand-600 animate-spin"></span>
+            <span>Memindai file di folder <strong>${escapeHtml(bulan)}/campaign</strong>...</span>
+          </div>
+        `;
+
+        try {
+          const query = `/api/files?bulan=${encodeURIComponent(bulan)}&show_all=${showAll ? 'true' : 'false'}`;
+          const data = await apiFetch(query, { method: 'GET' });
+          state.activeFolderPath = data.active_folder || '';
+          state.files = Array.isArray(data.files) ? data.files : [];
+
+          dom.activeFolderBadge.textContent = state.activeFolderPath
+            ? `Folder aktif: ${state.activeFolderPath}`
+            : `Folder bulan: ${bulan}`;
+
+          const availableNames = new Set(state.files.map((f) => f.filename));
+          if (preserveSelection && state.selectedFilenames.size > 0) {
+            for (const fname of Array.from(state.selectedFilenames)) {
+              if (!availableNames.has(fname)) {
+                state.selectedFilenames.delete(fname);
+              }
+            }
+          } else {
+            state.selectedFilenames.clear();
+          }
+
+          // Otomatis centang file terbaru jika belum ada pilihan agar alur harian cepat
+          if (state.selectedFilenames.size === 0 && state.files.length > 0) {
+            state.selectedFilenames.add(state.files[0].filename);
+          }
+
+          renderFilesChecklist();
+        } catch (err) {
+          dom.filesListContainer.innerHTML = `
+            <div class="p-6 text-center text-xs text-rose-600 font-medium">
+              Gagal memuat daftar file: ${escapeHtml(err.message)}
+            </div>
+          `;
+          updateSelectedFilesSummary();
+          showToast(err.message, 'error');
+        }
+      }
+
+      function renderFilesChecklist() {
+        if (!state.files.length) {
+          const filterNote = dom.showAllFilesToggle.checked
+            ? 'Tidak ada file (.csv, .xlsx, .xls, .txt) di dalam folder campaign bulan ini.'
+            : 'Tidak ditemukan file dengan kata "WL" di folder ini. Centang "Tampilkan Semua File" untuk melihat seluruh file.';
+          dom.filesListContainer.innerHTML = `
+            <div class="p-8 text-center text-xs text-slate-500">${escapeHtml(filterNote)}</div>
+          `;
+          updateSelectedFilesSummary();
+          return;
+        }
+
+        dom.filesListContainer.innerHTML = '';
+        state.files.forEach((fileItem, idx) => {
+          const isChecked = state.selectedFilenames.has(fileItem.filename);
+          const isNewest = idx === 0;
+
+          const label = document.createElement('label');
+          label.className = 'flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer transition select-none';
+
+          const leftWrap = document.createElement('div');
+          leftWrap.className = 'flex items-center gap-3 min-w-0';
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = isChecked;
+          checkbox.className = 'h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 shrink-0';
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked) {
+              state.selectedFilenames.add(fileItem.filename);
+            } else {
+              state.selectedFilenames.delete(fileItem.filename);
+            }
+            updateSelectedFilesSummary();
+          });
+
+          const textWrap = document.createElement('div');
+          textWrap.className = 'min-w-0';
+
+          const titleRow = document.createElement('div');
+          titleRow.className = 'flex items-center gap-2 flex-wrap';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'text-xs sm:text-sm font-semibold text-slate-800 font-mono break-all';
+          nameSpan.textContent = fileItem.filename;
+          titleRow.appendChild(nameSpan);
+
+          if (isNewest) {
+            const newestBadge = document.createElement('span');
+            newestBadge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+            newestBadge.textContent = 'TERBARU';
+            titleRow.appendChild(newestBadge);
+          }
+
+          textWrap.appendChild(titleRow);
+          leftWrap.appendChild(checkbox);
+          leftWrap.appendChild(textWrap);
+
+          const rightMeta = document.createElement('div');
+          rightMeta.className = 'text-right shrink-0 text-[11px] text-slate-500 font-mono';
+          rightMeta.innerHTML = `
+            <div class="font-semibold text-slate-700">${escapeHtml(Number(fileItem.size_mb || 0).toFixed(2))} MB</div>
+            <div>${escapeHtml(fileItem.modified_at || '-')}</div>
+          `;
+
+          label.appendChild(leftWrap);
+          label.appendChild(rightMeta);
+          dom.filesListContainer.appendChild(label);
+        });
+
+        updateSelectedFilesSummary();
+      }
+
+      function updateSelectedFilesSummary() {
+        const count = state.selectedFilenames.size;
+        dom.selectedFilesCountBadge.textContent = `${formatNumber(count)} dipilih`;
+        dom.selectedFilesCountBadge.className = count > 0
+          ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-100 text-brand-800'
+          : 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700';
+
+        dom.inspectBtn.disabled = count === 0 || state.isBusy;
+      }
+
+      async function runInspectFiles(colOverridePayload = null) {
+        if (state.isBusy) return;
+        const bulan = state.activeMonth.trim();
+        const filenames = Array.from(state.selectedFilenames);
+
+        if (!bulan) {
+          showToast('Pilih atau ketik nama folder bulan terlebih dahulu.', 'warning');
+          return;
+        }
+        if (filenames.length === 0) {
+          showToast('Pilih minimal 1 file sumber data WL untuk dianalisis.', 'warning');
+          return;
+        }
+
+        state.isBusy = true;
+        dom.inspectBtn.disabled = true;
+        dom.inspectSpinner.classList.remove('hidden');
+        dom.inspectIcon.classList.add('hidden');
+        dom.inspectBtnLabel.textContent = 'Menganalisis File...';
+
+        setOverlayLoading(
+          true,
+          colOverridePayload ? 'Menerapkan Mapping Kolom Ulang...' : 'Menganalisis & Membersihkan Data WL...',
+          `Membaca ${filenames.length} file dari folder ${bulan}/campaign, menormalisasi MSISDN 628, filter SULAWESI, dan deduplikasi WA.`
+        );
+
+        try {
+          const requestBody = {
+            bulan,
+            filenames,
+            col_override: colOverridePayload,
+          };
+
+          const data = await apiFetch('/api/inspect', {
+            method: 'POST',
+            body: JSON.stringify(requestBody),
+          });
+
+          state.inspectData = data;
+          state.inspectSessionMonth = bulan;
+          renderStep2InspectResults(data);
+
+          // Tampilkan Step 2 dan Step 3, sembunyikan audit lama jika sesi berubah
+          dom.step2Section.classList.remove('hidden');
+          dom.step3Section.classList.remove('hidden');
+          dom.auditResultSection.classList.add('hidden');
+          updateStepperProgress(3);
+
+          // Isi nama campaign default bila masih kosong
+          if (!dom.campaignNameInput.value.trim()) {
+            const firstBase = filenames[0].replace(/\.[^.]+$/, '');
+            dom.campaignNameInput.value = sanitizeFilenameClient(`Out_${firstBase}`);
+          }
+          updateFilenamePreview();
+          recalculateRealtimeEstimate();
+
+          showToast(
+            `Analisis selesai: ${formatNumber(data.stats?.total_valid_unique || 0)} MSISDN Sulawesi unik siap diproses.`,
+            'success'
+          );
+
+          dom.step2Section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          state.isBusy = false;
+          setOverlayLoading(false);
+          dom.inspectSpinner.classList.add('hidden');
+          dom.inspectIcon.classList.remove('hidden');
+          dom.inspectBtnLabel.textContent = 'Analisis File';
+          updateSelectedFilesSummary();
+        }
+      }
+
+      // =====================================================================
+      // STEP 2: RENDER POOL STATS, MAPPING OVERRIDE & CHECKLIST TERITORI
+      // =====================================================================
+      function renderStep2InspectResults(data) {
+        const stats = data.stats || {};
+        const totalRaw = Number(stats.total_raw) || 0;
+        const totalValid = Number(stats.total_valid_unique) || 0;
+        const waCount = Number(stats.wa_count) || 0;
+        const nonWaCount = Number(stats.non_wa_count) || 0;
+
+        dom.sessionIdBadge.textContent = data.session_id || '-';
+        dom.statTotalRaw.textContent = formatNumber(totalRaw);
+        dom.statValidUnique.textContent = formatNumber(totalValid);
+        dom.statWaCount.textContent = formatNumber(waCount);
+        dom.statNonWaCount.textContent = formatNumber(nonWaCount);
+
+        const validPct = totalRaw > 0 ? ((totalValid / totalRaw) * 100).toFixed(1) : '0.0';
+        const waPct = totalValid > 0 ? ((waCount / totalValid) * 100).toFixed(1) : '0.0';
+        const nonWaPct = totalValid > 0 ? ((nonWaCount / totalValid) * 100).toFixed(1) : '0.0';
+
+        dom.statValidPct.textContent = `${validPct}% lolos validasi & deduplikasi`;
+        dom.statWaPct.textContent = `${waPct}% dari pool valid`;
+        dom.statNonWaPct.textContent = `${nonWaPct}% dari pool valid`;
+
+        // Isi dropdown mapping kolom
+        const cols = Array.isArray(data.available_columns) ? data.available_columns : [];
+        const detected = data.detected_mapping || {};
+
+        populateMappingSelect(dom.mapMsisdnSelect, cols, detected.msisdn, false);
+        populateMappingSelect(dom.mapRegionalSelect, cols, detected.regional, true);
+        populateMappingSelect(dom.mapWaFlagSelect, cols, detected.wa_flag, true);
+        populateMappingSelect(dom.mapTeritoriSelect, cols, detected.teritori, true);
+
+        // Tampilkan informasi bila ada kolom opsional yang tidak terdeteksi
+        const notices = [];
+        if (!detected.regional) {
+          notices.push('Kolom Regional tidak terdeteksi/diabaikan: seluruh baris MSISDN valid dianggap sudah berada di area target.');
+        }
+        if (!detected.wa_flag) {
+          notices.push('Kolom Flag WhatsApp tidak terdeteksi: semua nomor ditandai Non-WA pada mode Hybrid, atau gunakan single channel (WA/SMS/POPUP/MMS).');
+        }
+        if (!detected.teritori) {
+          notices.push('Kolom Teritori tidak terdeteksi: pengambilan kuota dilakukan secara langsung tanpa pengelompokan teritori.');
+        }
+
+        if (notices.length > 0) {
+          dom.mappingNoticeBox.classList.remove('hidden');
+          dom.mappingNoticeBox.innerHTML = notices
+            .map((msg) => `<div class="flex items-start gap-2"><span class="font-bold">&bull;</span><span>${escapeHtml(msg)}</span></div>`)
+            .join('');
+        } else {
+          dom.mappingNoticeBox.classList.add('hidden');
+          dom.mappingNoticeBox.innerHTML = '';
+        }
+
+        // Inisialisasi daftar teritori
+        const territories = Array.isArray(data.territories) ? data.territories : [];
+        state.selectedTerritories = new Set(territories.map((t) => t.name));
+        state.territorySearchQuery = '';
+        dom.territorySearchInput.value = '';
+
+        // Jika tidak ada kolom teritori, kunci ke all_equal
+        const modeRadios = document.querySelectorAll('input[name="teritoriMode"]');
+        if (territories.length === 0) {
+          setRadioValue('teritoriMode', 'all_equal');
+          modeRadios.forEach((r) => {
+            r.disabled = r.value !== 'all_equal';
+          });
+        } else {
+          modeRadios.forEach((r) => {
+            r.disabled = false;
+          });
+        }
+
+        renderTerritoriesList();
+      }
+
+      function populateMappingSelect(selectEl, columns, selectedValue, allowNone) {
+        selectEl.innerHTML = '';
+        if (allowNone) {
+          const noneOpt = document.createElement('option');
+          noneOpt.value = COL_NONE_SENTINEL;
+          noneOpt.textContent = '(Tidak Ada / Abaikan)';
+          selectEl.appendChild(noneOpt);
+        }
+
+        columns.forEach((colName) => {
+          const opt = document.createElement('option');
+          opt.value = colName;
+          opt.textContent = colName;
+          selectEl.appendChild(opt);
+        });
+
+        if (selectedValue && columns.includes(selectedValue)) {
+          selectEl.value = selectedValue;
+        } else if (allowNone) {
+          selectEl.value = COL_NONE_SENTINEL;
+        } else if (columns.length > 0) {
+          selectEl.value = columns[0];
+        }
+      }
+
+      function renderTerritoriesList() {
+        const territories = Array.isArray(state.inspectData?.territories)
+          ? state.inspectData.territories
+          : [];
+        const teritoriMode = getRadioValue('teritoriMode', 'all_equal');
+        const isSelectionInteractive = teritoriMode === 'priority_first' || teritoriMode === 'only_selected';
+
+        // Update teks petunjuk sesuai strategi teritori
+        if (territories.length === 0) {
+          dom.territorySelectionHint.innerHTML = 'Kolom teritori tidak tersedia pada file ini. Pilih kolom teritori pada panel Override Mapping jika ada.';
+        } else if (teritoriMode === 'all_equal') {
+          dom.territorySelectionHint.innerHTML = 'Mode <strong>Semua Teritori Seimbang</strong>: seluruh teritori diikutsertakan secara proporsional (Water-Filling). Ubah strategi di kiri jika ingin memilih teritori tertentu.';
+        } else if (teritoriMode === 'priority_first') {
+          dom.territorySelectionHint.innerHTML = 'Mode <strong>Prioritas Teritori</strong>: centang minimal 1 teritori yang akan dihabiskan lebih dulu sebelum sisa budget dilimpahkan ke teritori lain.';
+        } else {
+          dom.territorySelectionHint.innerHTML = 'Mode <strong>Khusus Teritori Terpilih</strong>: centang minimal 1 teritori. Hanya MSISDN dari teritori tercetang yang akan diproses.';
+        }
+
+        dom.territorySummaryBadge.textContent = isSelectionInteractive
+          ? `${formatNumber(state.selectedTerritories.size)} / ${formatNumber(territories.length)} dipilih`
+          : `${formatNumber(territories.length)} teritori aktif`;
+
+        if (territories.length === 0) {
+          dom.territoriesListContainer.innerHTML = `
+            <div class="p-8 text-center text-xs text-slate-500">
+              Tidak ada pengelompokan teritori yang terdeteksi.
+            </div>
+          `;
+          return;
+        }
+
+        const q = state.territorySearchQuery.trim().toLowerCase();
+        const filtered = q
+          ? territories.filter((t) => String(t.name).toLowerCase().includes(q))
+          : territories;
+
+        if (filtered.length === 0) {
+          dom.territoriesListContainer.innerHTML = `
+            <div class="p-6 text-center text-xs text-slate-500">
+              Tidak ada teritori yang cocok dengan pencarian "${escapeHtml(state.territorySearchQuery)}".
+            </div>
+          `;
+          return;
+        }
+
+        dom.territoriesListContainer.innerHTML = '';
+        filtered.forEach((ter) => {
+          const isChecked = isSelectionInteractive ? state.selectedTerritories.has(ter.name) : true;
+          const rowLabel = document.createElement('label');
+          rowLabel.className = `flex items-center justify-between gap-3 px-4 py-2.5 transition select-none ${
+            isSelectionInteractive ? 'hover:bg-slate-50 cursor-pointer' : 'bg-white opacity-85'
+          }`;
+
+          const leftDiv = document.createElement('div');
+          leftDiv.className = 'flex items-center gap-3 min-w-0';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = isChecked;
+          cb.disabled = !isSelectionInteractive;
+          cb.className = 'h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 disabled:opacity-60 shrink-0';
+          cb.addEventListener('change', () => {
+            if (cb.checked) {
+              state.selectedTerritories.add(ter.name);
+            } else {
+              state.selectedTerritories.delete(ter.name);
+            }
+            dom.territorySummaryBadge.textContent = `${formatNumber(state.selectedTerritories.size)} / ${formatNumber(territories.length)} dipilih`;
+            recalculateRealtimeEstimate();
+          });
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'text-xs font-bold text-slate-800 truncate';
+          nameSpan.textContent = ter.name;
+
+          leftDiv.appendChild(cb);
+          leftDiv.appendChild(nameSpan);
+
+          const rightStats = document.createElement('div');
+          rightStats.className = 'flex items-center gap-2 shrink-0 text-[11px] font-mono';
+          rightStats.innerHTML = `
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-semibold" title="Total MSISDN">Total: ${formatNumber(ter.total)}</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700" title="Terdaftar WA">WA: ${formatNumber(ter.wa)}</span>
+            <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700" title="Non-WA">Non: ${formatNumber(ter.non_wa)}</span>
+          `;
+
+          rowLabel.appendChild(leftDiv);
+          rowLabel.appendChild(rightStats);
+          dom.territoriesListContainer.appendChild(rowLabel);
+        });
+      }
+
+      // =====================================================================
+      // STEP 3: PENGATURAN DINAMIS CHANNEL & KALKULATOR REAL-TIME
+      // =====================================================================
+      function updateChannelModeUI() {
+        const channelMode = getRadioValue('channelMode', 'HYBRID');
+        const fallbackCh = dom.fallbackChannelSelect.value || 'SMS';
+
+        dom.estModeBadge.textContent = channelMode === 'HYBRID'
+          ? `HYBRID (WA + ${fallbackCh})`
+          : channelMode;
+
+        if (channelMode === 'HYBRID') {
+          dom.fallbackChannelWrap.classList.remove('hidden');
+          dom.tarifWaWrap.classList.remove('hidden');
+          dom.tarifFallbackWrap.classList.remove('hidden');
+          dom.tarifFallbackLabel.textContent = `Tarif Fallback (${fallbackCh}) / MSISDN`;
+          dom.hybridOutputOptionWrap.classList.remove('hidden');
+          dom.nonWaOnlyWrap.classList.add('hidden');
+        } else if (channelMode === 'WA') {
+          dom.fallbackChannelWrap.classList.add('hidden');
+          dom.tarifWaWrap.classList.remove('hidden');
+          dom.tarifFallbackWrap.classList.add('hidden');
+          dom.hybridOutputOptionWrap.classList.add('hidden');
+          dom.nonWaOnlyWrap.classList.add('hidden');
+        } else {
+          // Single channel Non-WA: SMS, POPUP, atau MMS
+          dom.fallbackChannelWrap.classList.add('hidden');
+          dom.tarifWaWrap.classList.add('hidden');
+          dom.tarifFallbackWrap.classList.remove('hidden');
+          dom.tarifFallbackLabel.textContent = `Tarif ${channelMode} / MSISDN`;
+          dom.hybridOutputOptionWrap.classList.add('hidden');
+          dom.nonWaOnlyWrap.classList.remove('hidden');
+        }
+
+        updateFilenamePreview();
+        recalculateRealtimeEstimate();
+      }
+
+      function updateFilenamePreview() {
+        const cleanName = sanitizeFilenameClient(dom.campaignNameInput.value);
+        const ext = dom.outputFormatSelect.value === 'txt' ? '.txt' : '.csv';
+        const channelMode = getRadioValue('channelMode', 'HYBRID');
+        const fallbackCh = dom.fallbackChannelSelect.value || 'SMS';
+        const hybridOpt = getRadioValue('hybridOutputOption', 'split');
+
+        if (!cleanName) {
+          dom.sanitizedFilenamePreview.textContent = 'Preview nama file: (isi nama campaign)';
+          return;
+        }
+
+        let filesPreview = [];
+        if (channelMode === 'HYBRID') {
+          if (hybridOpt === 'merge') {
+            filesPreview = [`${cleanName}${ext}`];
+          } else if (hybridOpt === 'split') {
+            filesPreview = [`${cleanName}_WA${ext}`, `${cleanName}_${fallbackCh}${ext}`];
+          } else {
+            filesPreview = [`${cleanName}${ext}`, `${cleanName}_WA${ext}`, `${cleanName}_${fallbackCh}${ext}`];
+          }
+        } else {
+          filesPreview = [`${cleanName}${ext}`];
+        }
+
+        dom.sanitizedFilenamePreview.textContent = `Preview output: ${filesPreview.join(' , ')}`;
+      }
+
+      /**
+       * Menghitung estimasi kuota MSISDN dan biaya secara real-time sebelum klik Generate
+       * Menjaga sinkronisasi penuh dengan aturan di backend/colab_server.py
+       */
+      function recalculateRealtimeEstimate() {
+        const data = state.inspectData;
+        if (!data || !data.stats) return;
+
+        // 1. Evaluasi Nomor CC Valid di sisi klien
+        const { validList: ccList, invalidList: ccInvalid } = parseCcNumbers(dom.ccRawInput.value);
+        dom.ccValidBadge.textContent = `${formatNumber(ccList.length)} nomor CC valid`;
+        dom.ccValidBadge.className = ccList.length > 0
+          ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800'
+          : 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
+
+        if (ccInvalid.length > 0) {
+          dom.ccPreviewHint.textContent = `Perhatian: ${ccInvalid.length} input CC diabaikan karena bukan format MSISDN Indonesia valid (${ccInvalid.slice(0, 3).join(', ')}).`;
+          dom.ccPreviewHint.className = 'mt-1 text-[11px] text-amber-700 font-medium';
+        } else {
+          dom.ccPreviewHint.textContent = 'Nomor CC otomatis dinormalisasi ke 628..., disisipkan di baris paling atas file output, dan dieksklusi dari pool utama tanpa memotong budget.';
+          dom.ccPreviewHint.className = 'mt-1 text-[11px] text-slate-500';
+        }
+
+        // 2. Hitung stok pool aktif berdasarkan strategi teritori
+        const territories = Array.isArray(data.territories) ? data.territories : [];
+        const hasTeritori = territories.length > 0;
+        const hasWaCol = Boolean(data.detected_mapping?.wa_flag);
+        const teritoriMode = getRadioValue('teritoriMode', 'all_equal');
+
+        let availTotal = Number(data.stats.total_valid_unique) || 0;
+        let availWa = Number(data.stats.wa_count) || 0;
+        let availNonWa = Number(data.stats.non_wa_count) || 0;
+        let prioWa = 0;
+        let prioNonWa = 0;
+
+        if (hasTeritori && teritoriMode === 'only_selected') {
+          availTotal = 0;
+          availWa = 0;
+          availNonWa = 0;
+          territories.forEach((t) => {
+            if (state.selectedTerritories.has(t.name)) {
+              availTotal += Number(t.total) || 0;
+              availWa += Number(t.wa) || 0;
+              availNonWa += Number(t.non_wa) || 0;
+            }
+          });
+          dom.estActiveTerritoryLabel.textContent = `${formatNumber(state.selectedTerritories.size)} Teritori Terpilih`;
+        } else if (hasTeritori && teritoriMode === 'priority_first') {
+          territories.forEach((t) => {
+            if (state.selectedTerritories.has(t.name)) {
+              prioWa += Number(t.wa) || 0;
+              prioNonWa += Number(t.non_wa) || 0;
+            }
+          });
+          dom.estActiveTerritoryLabel.textContent = `${formatNumber(state.selectedTerritories.size)} Prioritas + Limpahan`;
+        } else {
+          dom.estActiveTerritoryLabel.textContent = hasTeritori
+            ? `Semua Teritori (${formatNumber(territories.length)})`
+            : 'Seluruh Pool Valid';
+        }
+
+        dom.estAvailableStockLabel.textContent = `${formatNumber(availWa)} WA / ${formatNumber(availNonWa)} Non-WA`;
+
+        // 3. Hitung alokasi kuota & biaya sesuai mode channel, tarif, dan budget
+        const channelMode = getRadioValue('channelMode', 'HYBRID');
+        const fallbackCh = dom.fallbackChannelSelect.value || 'SMS';
+        const tarifWa = parseDigits(dom.tarifWaInput.value, 0);
+        const tarifFallback = parseDigits(dom.tarifFallbackInput.value, 0);
+        const budget = parseDigits(dom.budgetInput.value, 0);
+        const nonWaOnly = getRadioValue('nonWaPoolMode', 'all') === 'non_wa_only';
+
+        const warnings = [];
+        const breakdownRows = [];
+        let estTotalQuota = 0;
+        let estTotalCost = 0;
+        let fullPoolCost = 0;
+
+        if (hasTeritori && (teritoriMode === 'priority_first' || teritoriMode === 'only_selected') && state.selectedTerritories.size === 0) {
+          warnings.push('Pilih minimal 1 teritori pada daftar teritori di Langkah 2.');
+        }
+
+        if (channelMode === 'HYBRID') {
+          fullPoolCost = (availWa * Math.max(tarifWa, 0)) + (availNonWa * Math.max(tarifFallback, 0));
+
+          if (tarifWa <= 0 || tarifFallback <= 0) {
+            warnings.push('Tarif WA dan tarif Fallback harus lebih besar dari Rp 0.');
+          } else {
+            const minBudget = Math.min(tarifWa, tarifFallback);
+            if (budget < minBudget) {
+              warnings.push(`Budget minimal untuk mode Hybrid adalah ${formatRupiah(minBudget)}.`);
+            }
+
+            const maxQuotaWaByBudget = Math.floor(budget / tarifWa);
+            const pickedWa = Math.min(availWa, Math.max(0, maxQuotaWaByBudget));
+            const costWa = pickedWa * tarifWa;
+
+            const remainingAfterWa = Math.max(0, budget - costWa);
+            const maxQuotaFbByBudget = Math.floor(remainingAfterWa / tarifFallback);
+            const pickedFb = Math.min(availNonWa, Math.max(0, maxQuotaFbByBudget));
+            const costFb = pickedFb * tarifFallback;
+
+            estTotalQuota = pickedWa + pickedFb;
+            estTotalCost = costWa + costFb;
+
+            const prioNoteWa = teritoriMode === 'priority_first' && hasTeritori
+              ? ` (Prioritas: ~${formatNumber(Math.min(pickedWa, prioWa))})`
+              : '';
+            const prioNoteFb = teritoriMode === 'priority_first' && hasTeritori
+              ? ` (Prioritas: ~${formatNumber(Math.min(pickedFb, prioNonWa))})`
+              : '';
+
+            breakdownRows.push({
+              channel: 'WA',
+              poolAvail: availWa,
+              quota: pickedWa,
+              tarif: tarifWa,
+              cost: costWa,
+              extraNote: prioNoteWa,
+            });
+            breakdownRows.push({
+              channel: fallbackCh,
+              poolAvail: availNonWa,
+              quota: pickedFb,
+              tarif: tarifFallback,
+              cost: costFb,
+              extraNote: prioNoteFb,
+            });
+          }
+        } else {
+          const activeTarif = channelMode === 'WA' ? tarifWa : tarifFallback;
+          let eligiblePool = availTotal;
+
+          if (channelMode === 'WA') {
+            eligiblePool = hasWaCol ? availWa : availTotal;
+          } else if (hasWaCol && nonWaOnly) {
+            eligiblePool = availNonWa;
+          }
+
+          fullPoolCost = eligiblePool * Math.max(activeTarif, 0);
+
+          if (activeTarif <= 0) {
+            warnings.push(`Tarif untuk channel ${channelMode} harus lebih besar dari Rp 0.`);
+          } else {
+            if (budget < activeTarif) {
+              warnings.push(`Budget minimal untuk channel ${channelMode} adalah ${formatRupiah(activeTarif)}.`);
+            }
+            const maxByBudget = Math.floor(budget / activeTarif);
+            const picked = Math.min(eligiblePool, Math.max(0, maxByBudget));
+            const cost = picked * activeTarif;
+
+            estTotalQuota = picked;
+            estTotalCost = cost;
+
+            breakdownRows.push({
+              channel: channelMode,
+              poolAvail: eligiblePool,
+              quota: picked,
+              tarif: activeTarif,
+              cost,
+              extraNote: '',
+            });
+          }
+        }
+
+        state.lastEstimatedFullPoolCost = fullPoolCost;
+        dom.fullPoolCostHint.textContent = `Biaya Full Pool Aktif: ${formatRupiah(fullPoolCost)}`;
+
+        if (estTotalQuota === 0 && warnings.length === 0) {
+          warnings.push('Estimasi kuota masih 0 MSISDN. Periksa stok pool aktif atau naikkan budget campaign.');
+        }
+
+        const estRemaining = Math.max(0, budget - estTotalCost);
+        dom.estTotalQuota.textContent = formatNumber(estTotalQuota);
+        dom.estCcExtraNote.textContent = `+ ${formatNumber(ccList.length)} nomor CC di baris atas (gratis)`;
+        dom.estTotalCost.textContent = formatRupiah(estTotalCost);
+        dom.estRemainingBudget.textContent = `Sisa Budget: ${formatRupiah(estRemaining)}`;
+
+        // Render rincian per channel di kalkulator
+        dom.estChannelBreakdownList.innerHTML = breakdownRows
+          .map((item) => `
+            <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700/80 flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[11px] font-extrabold bg-brand-600/30 text-brand-200 border border-brand-500/40">${escapeHtml(item.channel)}</span>
+                  <span class="font-mono font-bold text-white">${formatNumber(item.quota)} MSISDN</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-1">
+                  Stok: ${formatNumber(item.poolAvail)} &bull; Tarif ${formatRupiah(item.tarif)}${escapeHtml(item.extraNote)}
+                </p>
+              </div>
+              <div class="text-right font-mono font-bold text-slate-100">
+                ${formatRupiah(item.cost)}
+              </div>
+            </div>
+          `)
+          .join('');
+
+        if (warnings.length > 0) {
+          dom.estWarningBox.classList.remove('hidden');
+          dom.estWarningBox.innerHTML = warnings.map((w) => `<div>&bull; ${escapeHtml(w)}</div>`).join('');
+        } else {
+          dom.estWarningBox.classList.add('hidden');
+          dom.estWarningBox.innerHTML = '';
+        }
+      }
+
+      // =====================================================================
+      // STEP 3 -> EKSEKUSI GENERATE KE GOOGLE DRIVE (POST /api/generate)
+      // =====================================================================
+      async function handleGenerateCampaign() {
+        if (state.isBusy) return;
+        if (!state.inspectData?.session_id) {
+          showToast('Sesi analisis belum tersedia. Silakan klik Analisis File pada Langkah 1.', 'warning');
+          return;
+        }
+
+        const campaignNameClean = sanitizeFilenameClient(dom.campaignNameInput.value);
+        if (!campaignNameClean) {
+          showToast('Nama campaign tidak boleh kosong.', 'warning');
+          dom.campaignNameInput.focus();
+          return;
+        }
+
+        const territories = Array.isArray(state.inspectData.territories) ? state.inspectData.territories : [];
+        const hasTeritori = territories.length > 0;
+        const teritoriMode = hasTeritori ? getRadioValue('teritoriMode', 'all_equal') : 'all_equal';
+        const priorityTerritories = (teritoriMode === 'priority_first' || teritoriMode === 'only_selected')
+          ? Array.from(state.selectedTerritories)
+          : [];
+
+        if (hasTeritori && (teritoriMode === 'priority_first' || teritoriMode === 'only_selected') && priorityTerritories.length === 0) {
+          showToast('Pilih minimal 1 teritori untuk strategi distribusi teritori terpilih.', 'warning');
+          return;
+        }
+
+        const channelMode = getRadioValue('channelMode', 'HYBRID');
+        const fallbackChannel = dom.fallbackChannelSelect.value || 'SMS';
+        const tarifWa = parseDigits(dom.tarifWaInput.value, 0);
+        const tarifFallback = parseDigits(dom.tarifFallbackInput.value, 0);
+        const budget = parseDigits(dom.budgetInput.value, 0);
+        const nonWaOnly = getRadioValue('nonWaPoolMode', 'all') === 'non_wa_only';
+        const outputFormat = dom.outputFormatSelect.value === 'txt' ? 'txt' : 'csv';
+        const hybridOutputOption = getRadioValue('hybridOutputOption', 'split');
+
+        if (budget <= 0) {
+          showToast('Masukkan total budget campaign lebih dari Rp 0.', 'warning');
+          dom.budgetInput.focus();
+          return;
+        }
+
+        const payload = {
+          session_id: state.inspectData.session_id,
+          campaign_name: dom.campaignNameInput.value.trim(),
+          teritori_mode: teritoriMode,
+          priority_territories: priorityTerritories,
+          shuffle: dom.shuffleToggle.checked,
+          cc_raw: dom.ccRawInput.value.trim(),
+          channel_mode: channelMode,
+          fallback_channel: fallbackChannel,
+          tarif_wa: tarifWa,
+          tarif_fallback: tarifFallback,
+          non_wa_only_for_non_wa_channel: nonWaOnly,
+          budget,
+          output_format: outputFormat,
+          hybrid_output_option: hybridOutputOption,
+        };
+
+        state.isBusy = true;
+        dom.generateBtn.disabled = true;
+        dom.generateSpinner.classList.remove('hidden');
+        dom.generateIcon.classList.add('hidden');
+        dom.generateBtnLabel.textContent = 'Menyimpan ke Google Drive...';
+
+        setOverlayLoading(
+          true,
+          'Menjalankan Algoritma Water-Filling & Menyimpan Output...',
+          'Menghitung pemerataan kuota teritori Sulawesi dan menulis file output langsung ke Google Drive.'
+        );
+
+        try {
+          const result = await apiFetch('/api/generate', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+
+          renderAuditResultPanel(result);
+          dom.auditResultSection.classList.remove('hidden');
+          updateStepperProgress(4);
+
+          showToast(
+            `Berhasil! ${formatNumber(result.saved_files?.length || 0)} file tersimpan ke Google Drive.`,
+            'success'
+          );
+
+          // Segarkan daftar file di Step 1 secara senyap agar file baru terlihat bila user mengaktifkan Show All
+          loadFilesForActiveMonth(true);
+          dom.auditResultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          state.isBusy = false;
+          setOverlayLoading(false);
+          dom.generateBtn.disabled = false;
+          dom.generateSpinner.classList.add('hidden');
+          dom.generateIcon.classList.remove('hidden');
+          dom.generateBtnLabel.textContent = 'Generate ke Google Drive';
+        }
+      }
+
+      // =====================================================================
+      // PANEL HASIL AUDIT EKSEKUSI
+      // =====================================================================
+      function renderAuditResultPanel(result) {
+        const summary = result.summary || {};
+        const ccCount = Number(summary.cc_count) || 0;
+
+        dom.auditCampaignName.textContent = summary.campaign_name || '-';
+        dom.auditTimestampBadge.textContent = `Dieksekusi pada ${new Date().toLocaleTimeString('id-ID')}`;
+        dom.auditTotalBroadcast.textContent = formatNumber(summary.total_broadcast || 0);
+        dom.auditTotalCost.textContent = formatRupiah(summary.total_cost || 0);
+        dom.auditRemainingBudget.textContent = formatRupiah(summary.remaining_budget || 0);
+        dom.auditCcCount.textContent = formatNumber(ccCount);
+
+        // 1. Daftar File Tersimpan di Google Drive
+        const savedFiles = Array.isArray(result.saved_files) ? result.saved_files : [];
+        const fallbackMonth = state.inspectSessionMonth || state.activeMonth || '';
+        const firstBulan = savedFiles.find((item) => item && item.bulan)?.bulan || fallbackMonth;
+
+        state.lastGeneratedBatch = {
+          bulan: String(firstBulan || '').trim(),
+          campaignName: String(summary.campaign_name || 'campaign_output').trim() || 'campaign_output',
+          filenames: savedFiles.map((item) => String(item.filename || '').trim()).filter(Boolean),
+        };
+
+        dom.savedFilesCountBadge.textContent = `${formatNumber(savedFiles.length)} file`;
+        if (savedFiles.length > 1) {
+          dom.downloadAllZipBtn.classList.remove('hidden');
+          dom.downloadAllZipBtn.disabled = false;
+          dom.downloadZipSpinner.classList.add('hidden');
+          dom.downloadZipIcon.classList.remove('hidden');
+          dom.downloadZipBtnLabel.textContent = 'Download Semua (.zip)';
+        } else {
+          dom.downloadAllZipBtn.classList.add('hidden');
+        }
+
+        dom.savedFilesListContainer.innerHTML = '';
+
+        if (savedFiles.length === 0) {
+          dom.savedFilesListContainer.innerHTML = `
+            <div class="p-4 text-xs text-slate-500">Tidak ada file tercatat.</div>
+          `;
+        } else {
+          savedFiles.forEach((f) => {
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50 transition';
+
+            const infoDiv = document.createElement('div');
+            infoDiv.className = 'min-w-0 space-y-1';
+            infoDiv.innerHTML = `
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs sm:text-sm font-bold font-mono text-slate-900 break-all">${escapeHtml(f.filename)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                  ${formatNumber(f.rows)} baris
+                </span>
+              </div>
+              <p class="text-[11px] font-mono text-slate-500 break-all">${escapeHtml(f.path)}</p>
+            `;
+
+            const actionsWrap = document.createElement('div');
+            actionsWrap.className = 'flex items-center gap-2 shrink-0';
+
+            // Tombol utama Download langsung ke perangkat pengguna
+            const downloadBtn = document.createElement('button');
+            downloadBtn.type = 'button';
+            downloadBtn.className = 'inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-not-allowed transition shadow-sm cursor-pointer';
+
+            const setDownloadBtnLoading = (isLoading) => {
+              downloadBtn.disabled = isLoading;
+              if (isLoading) {
+                downloadBtn.innerHTML = `
+                  <svg class="w-3.5 h-3.5 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                  </svg>
+                  <span>Mengunduh...</span>
+                `;
+              } else {
+                downloadBtn.innerHTML = `
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download</span>
+                `;
+              }
+            };
+            setDownloadBtnLoading(false);
+
+            downloadBtn.addEventListener('click', async () => {
+              const targetBulan = String(f.bulan || fallbackMonth || '').trim();
+              const targetFilename = String(f.filename || '').trim();
+              if (!targetBulan || !targetFilename) {
+                showToast('Informasi folder bulan atau nama file tidak lengkap untuk diunduh.', 'error');
+                return;
+              }
+
+              setDownloadBtnLoading(true);
+              try {
+                const dlQuery = `/api/download?bulan=${encodeURIComponent(targetBulan)}&filename=${encodeURIComponent(targetFilename)}`;
+                const finalName = await apiDownloadBlob(dlQuery, { method: 'GET' }, targetFilename);
+                showToast(`File "${finalName}" berhasil diunduh.`, 'success');
+              } catch (err) {
+                showToast(err.message, 'error');
+              } finally {
+                setDownloadBtnLoading(false);
+              }
+            });
+
+            // Tombol sekunder Salin Path Google Drive
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer';
+            copyBtn.textContent = 'Salin Path';
+            copyBtn.addEventListener('click', async () => {
+              try {
+                await navigator.clipboard.writeText(String(f.path || ''));
+                copyBtn.textContent = 'Tersalin!';
+                setTimeout(() => {
+                  copyBtn.textContent = 'Salin Path';
+                }, 1800);
+              } catch (_) {
+                showToast('Gagal menyalin otomatis. Silakan blok dan salin path secara manual.', 'warning');
+              }
+            });
+
+            actionsWrap.appendChild(downloadBtn);
+            actionsWrap.appendChild(copyBtn);
+
+            itemDiv.appendChild(infoDiv);
+            itemDiv.appendChild(actionsWrap);
+            dom.savedFilesListContainer.appendChild(itemDiv);
+          });
+        }
+
+        // 2. Tabel Channel Breakdown
+        const breakdown = Array.isArray(result.channel_breakdown) ? result.channel_breakdown : [];
+        dom.channelBreakdownTableBody.innerHTML = breakdown
+          .map((ch) => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-3 font-bold text-slate-900">${escapeHtml(ch.channel)}</td>
+              <td class="px-4 py-3 text-right font-mono font-semibold text-slate-800">${formatNumber(ch.count)}</td>
+              <td class="px-4 py-3 text-right font-mono text-slate-600">${formatRupiah(ch.tarif)}</td>
+              <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">${formatRupiah(ch.cost)}</td>
+            </tr>
+          `)
+          .join('');
+
+        // 3. Tabel Audit Distribusi Teritori
+        const territoryAudit = Array.isArray(result.territory_audit) ? result.territory_audit : [];
+        dom.auditTerritoryCountBadge.textContent = `${formatNumber(territoryAudit.length)} teritori`;
+
+        if (territoryAudit.length === 0) {
+          dom.territoryAuditTableBody.innerHTML = `
+            <tr>
+              <td colspan="4" class="px-4 py-6 text-center text-xs text-slate-500">
+                Data tidak menggunakan pengelompokan kolom teritori.
+              </td>
+            </tr>
+          `;
+        } else {
+          dom.territoryAuditTableBody.innerHTML = territoryAudit
+            .map((row) => {
+              const pool = Number(row.pool) || 0;
+              const selected = Number(row.selected_total) || 0;
+              const pct = pool > 0 ? Math.min(100, (selected / pool) * 100) : 0;
+              const pctText = pct.toFixed(1) + '%';
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-4 py-2.5 font-bold text-slate-800">${escapeHtml(row.territory)}</td>
+                  <td class="px-4 py-2.5 text-right font-mono text-slate-600">${formatNumber(pool)}</td>
+                  <td class="px-4 py-2.5 text-right font-mono font-bold text-emerald-700">${formatNumber(selected)}</td>
+                  <td class="px-4 py-2.5">
+                    <div class="flex items-center gap-2">
+                      <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div class="h-full bg-emerald-500 rounded-full" style="width: ${pct.toFixed(1)}%"></div>
+                      </div>
+                      <span class="text-[11px] font-mono text-slate-600 w-11 text-right">${pctText}</span>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            })
+            .join('');
+        }
+
+        // 4. Preview 10 Baris Pertama Output (Menandai Baris CC di Paling Atas)
+        const previewRows = Array.isArray(result.preview_top_10) ? result.preview_top_10 : [];
+        if (previewRows.length === 0) {
+          dom.previewTop10Container.innerHTML = `
+            <div class="p-6 text-center text-xs text-slate-500">Tidak ada baris preview.</div>
+          `;
+        } else {
+          dom.previewTop10Container.innerHTML = previewRows
+            .map((msisdn, idx) => {
+              const isCcRow = idx < ccCount;
+              const badgeHtml = isCcRow
+                ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">CC / TEST</span>'
+                : '<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">POOL WL</span>';
+              return `
+                <div class="px-4 py-2.5 flex items-center justify-between text-xs hover:bg-slate-50">
+                  <div class="flex items-center gap-3">
+                    <span class="text-[11px] font-mono text-slate-400 w-5">#${idx + 1}</span>
+                    <span class="font-mono font-semibold text-slate-800">${escapeHtml(msisdn)}</span>
+                  </div>
+                  ${badgeHtml}
+                </div>
+              `;
+            })
+            .join('');
+        }
+      }
+
+      async function handleDownloadAllZip() {
+        const batch = state.lastGeneratedBatch;
+        if (!batch || !batch.bulan || !Array.isArray(batch.filenames) || batch.filenames.length === 0) {
+          showToast('Daftar file hasil generate belum tersedia untuk dikemas ke ZIP.', 'warning');
+          return;
+        }
+        if (dom.downloadAllZipBtn.disabled) return;
+
+        dom.downloadAllZipBtn.disabled = true;
+        dom.downloadZipSpinner.classList.remove('hidden');
+        dom.downloadZipIcon.classList.add('hidden');
+        dom.downloadZipBtnLabel.textContent = 'Menyiapkan ZIP...';
+
+        const cleanArchiveStem = sanitizeFilenameClient(batch.campaignName) || 'campaign_output';
+        const fallbackZipName = cleanArchiveStem.toLowerCase().endsWith('.zip')
+          ? cleanArchiveStem
+          : `${cleanArchiveStem}.zip`;
+
+        try {
+          const zipPayload = {
+            bulan: batch.bulan,
+            filenames: batch.filenames,
+            archive_name: batch.campaignName || 'campaign_output',
+          };
+          const downloadedZip = await apiDownloadBlob(
+            '/api/download-zip',
+            {
+              method: 'POST',
+              body: JSON.stringify(zipPayload),
+            },
+            fallbackZipName
+          );
+          showToast(`Arsip "${downloadedZip}" berhasil diunduh.`, 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          dom.downloadAllZipBtn.disabled = false;
+          dom.downloadZipSpinner.classList.add('hidden');
+          dom.downloadZipIcon.classList.remove('hidden');
+          dom.downloadZipBtnLabel.textContent = 'Download Semua (.zip)';
+        }
+      }
+
+      // =====================================================================
+      // REGISTRASI EVENT LISTENER
+      // =====================================================================
+      function bindEvents() {
+        // Simpan otomatis Ngrok URL & API Key ke localStorage
+        dom.ngrokUrlInput.addEventListener('change', () => {
+          dom.ngrokUrlInput.value = cleanNgrokUrl(dom.ngrokUrlInput.value);
+          saveCredentialsToStorage();
+        });
+        dom.ngrokUrlInput.addEventListener('input', saveCredentialsToStorage);
+        dom.apiKeyInput.addEventListener('input', saveCredentialsToStorage);
+
+        // Tekan Enter di Ngrok URL atau API Key langsung Test Connection
+        const triggerConnOnEnter = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleTestConnection(false);
+          }
+        };
+        dom.ngrokUrlInput.addEventListener('keydown', triggerConnOnEnter);
+        dom.apiKeyInput.addEventListener('keydown', triggerConnOnEnter);
+
+        // Toggle Show/Hide API Key
+        dom.toggleApiKeyBtn.addEventListener('click', () => {
+          const isPassword = dom.apiKeyInput.type === 'password';
+          dom.apiKeyInput.type = isPassword ? 'text' : 'password';
+          dom.eyeOpenIcon.classList.toggle('hidden', isPassword);
+          dom.eyeClosedIcon.classList.toggle('hidden', !isPassword);
+        });
+
+        // Tombol Test Connection
+        dom.testConnectionBtn.addEventListener('click', () => handleTestConnection(false));
+
+        // Dropdown Folder Bulan
+        dom.monthSelect.addEventListener('change', () => {
+          const val = dom.monthSelect.value;
+          if (val === NEW_MONTH_SENTINEL) {
+            toggleCustomMonthInput(true);
+            return;
+          }
+          toggleCustomMonthInput(false);
+          state.activeMonth = val;
+          if (state.isConnected && val) {
+            loadFilesForActiveMonth(false);
+          }
+        });
+
+        // Gunakan Folder Bulan Baru
+        const applyCustomMonth = () => {
+          const newMonth = dom.customMonthInput.value.trim();
+          if (!newMonth || newMonth.includes('/') || newMonth.includes('\\') || newMonth.includes('..')) {
+            showToast('Masukkan nama folder bulan yang valid (contoh: Januari).', 'warning');
+            return;
+          }
+          if (!state.folders.some((f) => f.toLowerCase() === newMonth.toLowerCase())) {
+            state.folders.push(newMonth);
+          }
+          populateMonthDropdown(state.folders, state.currentMonth, newMonth);
+          dom.customMonthInput.value = '';
+          if (state.isConnected) {
+            loadFilesForActiveMonth(false);
+          }
+        };
+        dom.applyCustomMonthBtn.addEventListener('click', applyCustomMonth);
+        dom.customMonthInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            applyCustomMonth();
+          }
+        });
+
+        // Toggle Show All Files & Refresh
+        dom.showAllFilesToggle.addEventListener('change', () => {
+          if (state.isConnected && state.activeMonth) {
+            loadFilesForActiveMonth(true);
+          }
+        });
+
+        dom.refreshFilesBtn.addEventListener('click', async () => {
+          if (!state.isConnected) {
+            await handleTestConnection(false);
+          } else {
+            await handleTestConnection(true);
+            showToast('Daftar folder dan file berhasil diperbarui.', 'info');
+          }
+        });
+
+        // Pilih Semua / Reset File
+        dom.selectAllFilesBtn.addEventListener('click', () => {
+          state.files.forEach((f) => state.selectedFilenames.add(f.filename));
+          renderFilesChecklist();
+        });
+        dom.resetFilesBtn.addEventListener('click', () => {
+          state.selectedFilenames.clear();
+          renderFilesChecklist();
+        });
+
+        // Tombol Analisis File (Inspect)
+        dom.inspectBtn.addEventListener('click', () => runInspectFiles(null));
+
+        // Override Mapping Kolom & Reset Deteksi Otomatis
+        dom.reapplyMappingBtn.addEventListener('click', () => {
+          const overridePayload = {
+            msisdn: dom.mapMsisdnSelect.value || null,
+            regional: dom.mapRegionalSelect.value || COL_NONE_SENTINEL,
+            wa_flag: dom.mapWaFlagSelect.value || COL_NONE_SENTINEL,
+            teritori: dom.mapTeritoriSelect.value || COL_NONE_SENTINEL,
+          };
+          runInspectFiles(overridePayload);
+        });
+        dom.resetMappingBtn.addEventListener('click', () => runInspectFiles(null));
+
+        // Perubahan Strategi Teritori & Pencarian Teritori
+        document.querySelectorAll('input[name="teritoriMode"]').forEach((radio) => {
+          radio.addEventListener('change', () => {
+            renderTerritoriesList();
+            recalculateRealtimeEstimate();
+          });
+        });
+
+        dom.territorySearchInput.addEventListener('input', () => {
+          state.territorySearchQuery = dom.territorySearchInput.value;
+          renderTerritoriesList();
+        });
+
+        dom.selectAllTerritoriesBtn.addEventListener('click', () => {
+          const territories = Array.isArray(state.inspectData?.territories) ? state.inspectData.territories : [];
+          territories.forEach((t) => state.selectedTerritories.add(t.name));
+          renderTerritoriesList();
+          recalculateRealtimeEstimate();
+        });
+
+        dom.clearTerritoriesBtn.addEventListener('click', () => {
+          state.selectedTerritories.clear();
+          renderTerritoriesList();
+          recalculateRealtimeEstimate();
+        });
+
+        // Step 3 Inputs: Nama Campaign, Format Output, CC, Mode Channel, Tarif, Budget
+        dom.campaignNameInput.addEventListener('input', updateFilenamePreview);
+        dom.outputFormatSelect.addEventListener('change', updateFilenamePreview);
+        dom.ccRawInput.addEventListener('input', recalculateRealtimeEstimate);
+
+        document.querySelectorAll('input[name="channelMode"]').forEach((radio) => {
+          radio.addEventListener('change', updateChannelModeUI);
+        });
+        dom.fallbackChannelSelect.addEventListener('change', updateChannelModeUI);
+
+        document.querySelectorAll('input[name="hybridOutputOption"]').forEach((radio) => {
+          radio.addEventListener('change', updateFilenamePreview);
+        });
+        document.querySelectorAll('input[name="nonWaPoolMode"]').forEach((radio) => {
+          radio.addEventListener('change', recalculateRealtimeEstimate);
+        });
+
+        // Auto-format ribuan untuk input tarif
+        const handleTarifFormat = (inputEl) => {
+          const val = parseDigits(inputEl.value, 0);
+          inputEl.value = val > 0 ? formatNumber(val) : '';
+          recalculateRealtimeEstimate();
+        };
+        dom.tarifWaInput.addEventListener('input', () => handleTarifFormat(dom.tarifWaInput));
+        dom.tarifFallbackInput.addEventListener('input', () => handleTarifFormat(dom.tarifFallbackInput));
+
+        // Auto-format Rupiah saat mengetik Budget
+        dom.budgetInput.addEventListener('input', () => {
+          const numericBudget = parseDigits(dom.budgetInput.value, 0);
+          dom.budgetInput.value = numericBudget > 0 ? formatRupiah(numericBudget) : '';
+          recalculateRealtimeEstimate();
+        });
+
+        // Tombol Preset Budget Cepat
+        document.querySelectorAll('.budget-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const addAmount = parseInt(btn.getAttribute('data-budget-add') || '0', 10);
+            const current = parseDigits(dom.budgetInput.value, 0);
+            const updated = current + addAmount;
+            dom.budgetInput.value = formatRupiah(updated);
+            recalculateRealtimeEstimate();
+          });
+        });
+
+        dom.useFullPoolBudgetBtn.addEventListener('click', () => {
+          if (state.lastEstimatedFullPoolCost > 0) {
+            dom.budgetInput.value = formatRupiah(state.lastEstimatedFullPoolCost);
+            recalculateRealtimeEstimate();
+          } else {
+            showToast('Estimasi biaya Full Pool saat ini Rp 0.', 'info');
+          }
+        });
+
+        dom.clearBudgetBtn.addEventListener('click', () => {
+          dom.budgetInput.value = '';
+          recalculateRealtimeEstimate();
+        });
+
+        // Tombol Utama Generate ke Google Drive & Unduh Semua ZIP
+        dom.generateBtn.addEventListener('click', handleGenerateCampaign);
+        dom.downloadAllZipBtn.addEventListener('click', handleDownloadAllZip);
+      }
+
+      // =====================================================================
+      // INISIALISASI SAAT HALAMAN DIMUAT
+      // =====================================================================
+      function init() {
+        loadCredentialsFromStorage();
+        bindEvents();
+        updateChannelModeUI();
+
+        // Jika Ngrok URL & API Key sudah tersimpan sebelumnya, langsung coba hubungkan otomatis
+        if (cleanNgrokUrl(dom.ngrokUrlInput.value) && dom.apiKeyInput.value.trim()) {
+          handleTestConnection(true);
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
