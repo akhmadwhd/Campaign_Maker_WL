@@ -1,0 +1,31 @@
+# Environment & Secrets (Zero Hardcoded Secrets)
+.env
+.env.*
+!.env.example
+*.json
+!Campaign.code-workspace
+
+# Data & Output Files
+*.csv
+*.xlsx
+*.xls
+*.xlsb
+*.ods
+*.parquet
+*.txt
+*.zip
+
+# Reference / Local Scripts
+reference_*.py
+
+# Python Cache & Virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db

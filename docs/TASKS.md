@@ -25,3 +25,19 @@ Jalankan tugas di bawah ini secara berurutan. Patuhi `.agent/rules/project-rules
 - [x] Tambahkan endpoint `GET /api/download` dan `POST /api/download-zip` (*in-memory* ZIP) dengan proteksi `X-API-Key` & anti-*path traversal* di `backend/colab_server.py`.
 - [x] Tambahkan tombol **Download** per file dan **Download Semua (.zip)** berbasis `fetch()` + `Blob` pada Panel Hasil Audit di `frontend/index.html`.
 - [x] Verifikasi integrasi *end-to-end* Frontend ↔ Backend oleh `[QA_AUDITOR]` (`[PASS]`).
+
+## Phase 5 (Fase 2 Proyek): Dual-Mode App — Whitelist Maker + Always-On Campaign Report (GAS)
+- [x] Siapkan `.gitignore`, `.env.example`, serta pembaruan `.agent/rules/project-rules.md` dan `docs/ARCHITECTURE.md` dengan prinsip Zero Hardcoded Secrets.
+- [x] Buat `gas/Code.gs` (Strict Read-Only `doGet(e)` dengan `PropertiesService` & validasi `VIEW_TOKEN`).
+- [x] Refactor `backend/` secara modular: `backend/services/wl_service.py`, `backend/services/report_service.py`, dan `backend/colab_server.py` (`safe_join_path`, async `REPORT_JOBS` + `threading.Lock()`, `gc.collect()`, `Sync_Logs`, serta 4 endpoint `/api/report/*`).
+- [x] Upgrade `frontend/index.html`: Dual-Mode Tabs (**Campaign Report** Always-On & **Whitelist Maker**), Adapter Pattern (`ReportDataProvider` -> `GasDataProvider`), Settings Modal (`localStorage`), Dual Connection Badges, Info *Terakhir Diperbarui*, KPI Cards, Audit Lokasi, Tabel Ringkasan, dan Panel Trigger Update Colab + Polling Progress & Download.
+- [x] Audit keamanan (secret scan, GAS read-only, anti-path-traversal) & audit integrasi end-to-end oleh `[QA_AUDITOR]` hingga `[PASS]`.
+- [x] Finalisasi panduan operasional GAS, Colab Secrets, dan GitHub Pages di `README.md`.
+
+## Phase 6 (Fase 3 Proyek — Incremental Update): Cloudflare Quick Tunnel, Auto-Discovery & Quality Gate
+- [x] Perbarui `.env.example`, `docs/ARCHITECTURE.md`, dan `docs/TASKS.md` (hapus `NGROK_AUTHTOKEN`, tambah skema `System_Config` & `GET /api/health`).
+- [x] Migrasi `backend/colab_server.py` dari `pyngrok` ke Cloudflare Quick Tunnel (`cloudflared`), tambah `GET /api/health`, serta auto-upsert `COLAB_URL` ke tab `System_Config` Google Sheets tanpa menyentuh `backend/services/*`.
+- [x] Perbarui `gas/Code.gs` (Strict Read-Only) untuk membaca tab `System_Config` dan mengembalikan `system_config: { colab_url, colab_updated_at }` pada `action=ping` & `action=dashboard`.
+- [x] Upgrade `frontend/index.html`: Auto-Discovery `colab_url` dari GAS, auto-ping `GET {colab_url}/api/health` (±4 detik) untuk badge `Colab: Online` / `Colab: Offline`, manual override opsional di Settings Modal, serta *UI/UX Polish & Anti-AI-Slop*.
+- [x] Lulus **Skill-Based Quality Gate** oleh `[QA_AUDITOR]` pada 3 kategori: **Ponytail (`[PASS]`)**, **UI/UX Anti-Slop (`[PASS]`)**, dan **Security Audit (`[PASS]`)**.
+- [x] Finalisasi checklist `docs/TASKS.md` dan perbarui `README.md` (panduan `cloudflared`, re-deploy GAS Web App, dan deploy aman dari GitHub Private Repo ke Cloudflare Pages / Vercel).
